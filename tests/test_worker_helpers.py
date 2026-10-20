@@ -155,3 +155,50 @@ def test_audio_decodable_nonzero_exit(monkeypatch):
     ok, detail = w.audio_is_decodable("x")
     assert ok is False
     assert detail == "boom"
+
+
+# ------------------------------------------------------------------
+# read_progress_pct (ffmpeg -progress parsing)
+# ------------------------------------------------------------------
+
+def test_progress_pct_from_out_time(tmp_path):
+    p = tmp_path / "prog"
+    p.write_text("frame=10\nout_time_us=3000000\nprogress=continue\n")
+    assert w.read_progress_pct(str(p), 10.0) == 30
+
+
+def test_progress_pct_uses_last_value(tmp_path):
+    p = tmp_path / "prog"
+    p.write_text(
+        "out_time_us=1000000\nprogress=continue\n"
+        "out_time_us=5000000\nprogress=continue\n"
+    )
+    assert w.read_progress_pct(str(p), 10.0) == 50
+
+
+def test_progress_pct_caps_at_99(tmp_path):
+    p = tmp_path / "prog"
+    p.write_text("out_time_us=20000000\nprogress=continue\n")
+    assert w.read_progress_pct(str(p), 10.0) == 99
+
+
+def test_progress_pct_end_marker(tmp_path):
+    p = tmp_path / "prog"
+    p.write_text("out_time_us=500000\nprogress=end\n")
+    assert w.read_progress_pct(str(p), 10.0) == 99
+
+
+def test_progress_pct_no_duration(tmp_path):
+    p = tmp_path / "prog"
+    p.write_text("out_time_us=1000000\n")
+    assert w.read_progress_pct(str(p), None) is None
+
+
+def test_progress_pct_missing_file(tmp_path):
+    assert w.read_progress_pct(str(tmp_path / "nope"), 10.0) is None
+
+
+def test_progress_pct_na_value(tmp_path):
+    p = tmp_path / "prog"
+    p.write_text("out_time_us=N/A\nprogress=continue\n")
+    assert w.read_progress_pct(str(p), 10.0) is None
