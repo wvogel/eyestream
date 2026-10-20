@@ -5,6 +5,24 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.2.3] — 2026-10-20
+
+### Fixed
+- Worker: xHE-AAC/USAC-Tonspuren konnten nicht dekodiert werden. Debians
+  ffmpeg-Paket ist zu alt (`AAC USAC Mps212 is not implemented`) und erzeugte
+  still stummen/kaputten Ton, während der Job trotzdem als `ready` galt.
+  Das Worker-Image nutzt jetzt eine aktuelle statische ffmpeg-9.0-Binary
+  (BtbN, GPL, nativer xHE-AAC-Decoder), per sha256 verifiziert.
+
+### Changed
+- Worker: Encode läuft mit `-strict experimental`, damit der native
+  xHE-AAC-Decoder (Mps212 ist dort als experimentell markiert) greift.
+
+### Added
+- Worker: Pre-Flight-Prüfung der Tonspur vor dem Encode. Ist der Ton nicht
+  dekodierbar, wird der Job sauber als `failed` mit klarer Meldung markiert,
+  statt ein Ergebnis mit kaputtem Ton zu liefern.
+
 ## [4.2.2] — 2026-04-19
 
 ### Fixed

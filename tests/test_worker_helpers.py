@@ -100,3 +100,58 @@ def test_exceptions_are_distinct():
     assert w.VideoDeleted is not w.VideoCancelled
     assert not issubclass(w.VideoDeleted, w.VideoCancelled)
     assert not issubclass(w.VideoCancelled, w.VideoDeleted)
+
+
+# ------------------------------------------------------------------
+# first_audio_stream
+# ------------------------------------------------------------------
+
+def test_first_audio_stream_picks_audio(monkeypatch):
+    monkeypatch.setattr(w, "probe_streams", lambda src: [
+        {"codec_type": "video", "codec_name": "h264"},
+        {"codec_type": "audio", "codec_name": "aac", "profile": "xHE-AAC"},
+    ])
+    s = w.first_audio_stream("x")
+    assert s is not None and s["codec_name"] == "aac" and s["profile"] == "xHE-AAC"
+
+
+def test_first_audio_stream_none_when_video_only(monkeypatch):
+    monkeypatch.setattr(w, "probe_streams", lambda src: [
+        {"codec_type": "video", "codec_name": "h264"},
+    ])
+    assert w.first_audio_stream("x") is None
+
+
+# ------------------------------------------------------------------
+# audio_is_decodable (marker logic, no real ffmpeg)
+# ------------------------------------------------------------------
+
+def _fake_run(stderr="", returncode=0):
+    import types
+
+    def run(*args, **kwargs):
+        return types.SimpleNamespace(returncode=returncode, stderr=stderr, stdout="")
+    return run
+
+
+def test_audio_decodable_clean(monkeypatch):
+    monkeypatch.setattr(w.subprocess, "run", _fake_run(stderr="", returncode=0))
+    assert w.audio_is_decodable("x") == (True, "")
+
+
+def test_audio_decodable_detects_xhe_aac(monkeypatch):
+    stderr = (
+        "[aac] AAC USAC Mps212 is not implemented.\n"
+        "[dec:aac] Error submitting packet to decoder: Not yet implemented"
+    )
+    monkeypatch.setattr(w.subprocess, "run", _fake_run(stderr=stderr, returncode=0))
+    ok, detail = w.audio_is_decodable("x")
+    assert ok is False
+    assert "Not yet implemented" in detail
+
+
+def test_audio_decodable_nonzero_exit(monkeypatch):
+    monkeypatch.setattr(w.subprocess, "run", _fake_run(stderr="boom", returncode=1))
+    ok, detail = w.audio_is_decodable("x")
+    assert ok is False
+    assert detail == "boom"

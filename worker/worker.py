@@ -264,6 +264,52 @@ def probe_streams(src: str) -> list:
         return []
 
 
+# ffmpeg-Fehlerzeilen, die bedeuten, dass die Tonspur nicht dekodierbar ist
+# (z. B. xHE-AAC/USAC-Werkzeuge wie Mps212/SBR, die ffmpeg (noch) nicht umsetzt).
+_AUDIO_FATAL_MARKERS = (
+    "submitting packet to decoder",
+    "is not implemented",
+    "Invalid data found when processing input",
+)
+
+
+def first_audio_stream(src: str) -> dict | None:
+    for s in probe_streams(src):
+        if s.get("codec_type") == "audio":
+            return s
+    return None
+
+
+def audio_is_decodable(src: str) -> tuple[bool, str]:
+    """Erste Audiospur probeweise dekodieren.
+
+    Liest die ersten Sekunden Ton nach /dev/null. Bei dekodierbaren Spuren
+    (auch xHE-AAC auf aktuellem ffmpeg) bleibt stderr leer und der Rückgabe-
+    code ist 0. Returns (ok, detail) — detail ist die letzte Fehlerzeile.
+    """
+    p = subprocess.run(
+        [
+            "ffmpeg",
+            "-v", "error",
+            "-strict", "experimental",
+            "-i", src,
+            "-map", "0:a:0",
+            "-t", "5",
+            "-f", "null", "-",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    stderr = (p.stderr or "").strip()
+    for marker in _AUDIO_FATAL_MARKERS:
+        if marker in stderr:
+            last = stderr.splitlines()[-1] if stderr else marker
+            return False, last
+    if p.returncode != 0:
+        return False, stderr.splitlines()[-1] if stderr else f"exit code {p.returncode}"
+    return True, ""
+
+
 def codecs_for_profile(profile: str) -> str:
     v = {
         "baseline": "avc1.42E01E",
@@ -396,6 +442,20 @@ def count_segments_for(path: str, prefix: str) -> int:
 def encode(job_id: int, src: str, tmp_dir: str, cfg: dict, pool: ConnectionPool):
     Path(tmp_dir).mkdir(parents=True, exist_ok=True)
 
+    # Pre-Flight: Tonspur muss dekodierbar sein. Sonst würde ffmpeg still
+    # kaputten/stummen Ton erzeugen und der Job trotzdem als "ready" gelten.
+    astream = first_audio_stream(src)
+    if astream is not None:
+        ok, detail = audio_is_decodable(src)
+        if not ok:
+            codec = astream.get("codec_name", "?")
+            prof = astream.get("profile") or codec
+            raise RuntimeError(
+                f"Tonspur ({codec}/{prof}) kann nicht dekodiert werden – Format "
+                f"wird von ffmpeg nicht unterstützt. Bitte die Quelldatei mit "
+                f"Standard-AAC-Stereo neu exportieren. Detail: {detail}"
+            )
+
     hls_time = int(cfg.get("hls_time_seconds", 6))
     renditions = cfg["renditions"]
 
@@ -428,6 +488,7 @@ def encode(job_id: int, src: str, tmp_dir: str, cfg: dict, pool: ConnectionPool)
         cmd = [
             "ffmpeg", "-y",
             "-err_detect", "ignore_err",
+            "-strict", "experimental",
             "-fflags", "+genpts",
             "-i", src,
             "-map", "0:v:0",
