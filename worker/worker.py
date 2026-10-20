@@ -280,18 +280,34 @@ def first_audio_stream(src: str) -> dict | None:
     return None
 
 
+def audio_decoder_args(src: str) -> list[str]:
+    """Decoder-Wahl für die Input-Tonspur.
+
+    AAC-Familie (inkl. xHE-AAC/USAC) wird mit Fraunhofers libfdk_aac
+    dekodiert — der native ffmpeg-USAC-Decoder crasht bei manchen
+    xHE-AAC-Dateien. Andere Codecs (mp3, opus, …) kann libfdk nicht,
+    die bleiben beim Standard-Decoder.
+    """
+    astream = first_audio_stream(src)
+    if astream and astream.get("codec_name") == "aac":
+        return ["-c:a", "libfdk_aac"]
+    return []
+
+
 def audio_is_decodable(src: str) -> tuple[bool, str]:
     """Erste Audiospur probeweise dekodieren.
 
-    Liest die ersten Sekunden Ton nach /dev/null. Bei dekodierbaren Spuren
-    (auch xHE-AAC auf aktuellem ffmpeg) bleibt stderr leer und der Rückgabe-
-    code ist 0. Returns (ok, detail) — detail ist die letzte Fehlerzeile.
+    Liest die ersten Sekunden Ton mit demselben Decoder wie der echte Encode
+    (libfdk_aac für AAC/xHE-AAC) nach /dev/null. Bei dekodierbaren Spuren
+    bleibt stderr leer und der Rückgabecode ist 0. Returns (ok, detail) —
+    detail ist die letzte Fehlerzeile.
     """
     p = subprocess.run(
         [
             "ffmpeg",
             "-v", "error",
             "-strict", "experimental",
+            *audio_decoder_args(src),
             "-i", src,
             "-map", "0:a:0",
             "-t", "5",
@@ -517,6 +533,7 @@ def encode(job_id: int, src: str, tmp_dir: str, cfg: dict, pool: ConnectionPool)
         "-err_detect", "ignore_err",
         "-strict", "experimental",
         "-fflags", "+genpts",
+        *audio_decoder_args(src),
         "-i", src,
         "-filter_complex", filter_complex,
         "-progress", progress_file,

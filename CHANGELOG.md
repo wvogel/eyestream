@@ -5,6 +5,26 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.3.0] — 2026-10-21
+
+### Fixed
+- Worker: xHE-AAC/USAC-Tonspuren ließen den nativen ffmpeg-USAC-Decoder bei
+  manchen Dateien abstürzen (`Terminating thread with return code -1145393733`),
+  der Job scheiterte dann in der Pre-Flight-Prüfung. Die Tonspur wird jetzt
+  mit Fraunhofers **libfdk_aac** dekodiert (dem zuverlässigen xHE-AAC-Decoder,
+  seit FDKv2), nicht mehr mit dem experimentellen nativen Decoder.
+
+### Changed
+- Worker-Image: ffmpeg wird jetzt selbst aus Quellen gebaut (statisch, mit
+  `--enable-libfdk-aac --enable-nonfree`), da libfdk_aac nicht GPL-kompatibel
+  ist und in keinem fertigen Binary steckt. x264, Fraunhofer FDK AAC und ffmpeg
+  sind an Tag/Commit gepinnt und per sha256 verifiziert. Der Build prüft, dass
+  der `libfdk_aac`-Decoder tatsächlich enthalten ist. (Der Image-Build dauert
+  dadurch spürbar länger.)
+- Worker: Nur AAC-Tonspuren (inkl. xHE-AAC) werden per `-c:a libfdk_aac`
+  dekodiert; andere Codecs bleiben beim Standard-Decoder. Enkodiert wird
+  weiterhin mit dem nativen AAC-LC-Encoder.
+
 ## [4.2.4] — 2026-10-20
 
 ### Changed

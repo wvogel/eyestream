@@ -123,6 +123,38 @@ def test_first_audio_stream_none_when_video_only(monkeypatch):
 
 
 # ------------------------------------------------------------------
+# audio_decoder_args (libfdk_aac nur für AAC-Familie)
+# ------------------------------------------------------------------
+
+def test_audio_decoder_args_aac_lc_uses_libfdk(monkeypatch):
+    monkeypatch.setattr(w, "probe_streams", lambda src: [
+        {"codec_type": "audio", "codec_name": "aac", "profile": "LC"},
+    ])
+    assert w.audio_decoder_args("x") == ["-c:a", "libfdk_aac"]
+
+
+def test_audio_decoder_args_xhe_aac_uses_libfdk(monkeypatch):
+    monkeypatch.setattr(w, "probe_streams", lambda src: [
+        {"codec_type": "audio", "codec_name": "aac", "profile": "xHE-AAC"},
+    ])
+    assert w.audio_decoder_args("x") == ["-c:a", "libfdk_aac"]
+
+
+def test_audio_decoder_args_non_aac_default_decoder(monkeypatch):
+    monkeypatch.setattr(w, "probe_streams", lambda src: [
+        {"codec_type": "audio", "codec_name": "mp3"},
+    ])
+    assert w.audio_decoder_args("x") == []
+
+
+def test_audio_decoder_args_no_audio(monkeypatch):
+    monkeypatch.setattr(w, "probe_streams", lambda src: [
+        {"codec_type": "video", "codec_name": "h264"},
+    ])
+    assert w.audio_decoder_args("x") == []
+
+
+# ------------------------------------------------------------------
 # audio_is_decodable (marker logic, no real ffmpeg)
 # ------------------------------------------------------------------
 
@@ -155,6 +187,25 @@ def test_audio_decodable_nonzero_exit(monkeypatch):
     ok, detail = w.audio_is_decodable("x")
     assert ok is False
     assert detail == "boom"
+
+
+def test_audio_decodable_uses_libfdk_for_aac(monkeypatch):
+    import types
+    captured = {}
+
+    def run(*args, **kwargs):
+        captured["cmd"] = args[0]
+        return types.SimpleNamespace(returncode=0, stderr="", stdout="")
+
+    monkeypatch.setattr(w, "probe_streams", lambda src: [
+        {"codec_type": "audio", "codec_name": "aac", "profile": "xHE-AAC"},
+    ])
+    monkeypatch.setattr(w.subprocess, "run", run)
+    w.audio_is_decodable("x")
+    cmd = captured["cmd"]
+    assert "libfdk_aac" in cmd
+    # Decoder muss vor dem -i stehen (Input-Option)
+    assert cmd.index("libfdk_aac") < cmd.index("-i")
 
 
 # ------------------------------------------------------------------
