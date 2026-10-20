@@ -15,12 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   seit FDKv2), nicht mehr mit dem experimentellen nativen Decoder.
 
 ### Changed
-- Worker-Image: ffmpeg wird jetzt selbst aus Quellen gebaut (statisch, mit
+- Worker-Image: ffmpeg wird jetzt selbst gebaut (mit
   `--enable-libfdk-aac --enable-nonfree`), da libfdk_aac nicht GPL-kompatibel
-  ist und in keinem fertigen Binary steckt. x264, Fraunhofer FDK AAC und ffmpeg
-  sind an Tag/Commit gepinnt und per sha256 verifiziert. Der Build prüft, dass
-  der `libfdk_aac`-Decoder tatsächlich enthalten ist. (Der Image-Build dauert
-  dadurch spürbar länger.)
+  ist und in keinem fertigen Binary steckt. x264 und Fraunhofer FDK AAC kommen
+  aus Debian (x264 aus `main`, fdk-aac aus `non-free`); nur der ffmpeg-Quellcode
+  wird extern geladen (ffmpeg.org), an Version gepinnt und per sha256 verifiziert.
+  Der Build prüft, dass der `libfdk_aac`-Decoder tatsächlich enthalten ist.
+  (Der Image-Build dauert dadurch spürbar länger.)
 - Worker: Nur AAC-Tonspuren (inkl. xHE-AAC) werden per `-c:a libfdk_aac`
   dekodiert; andere Codecs bleiben beim Standard-Decoder. Enkodiert wird
   weiterhin mit dem nativen AAC-LC-Encoder.
