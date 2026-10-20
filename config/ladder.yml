@@ -1,5 +1,9 @@
 hls_time_seconds: 6
 
+# x264-Preset für alle Renditions (ultrafast … veryslow). "fast" ist ein guter
+# Kompromiss aus Tempo und Qualität; "slow" war deutlich langsamer.
+preset: fast
+
 renditions:
   - name: "1080p"
     height: 1080

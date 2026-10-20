@@ -5,6 +5,21 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.2.4] — 2026-10-20
+
+### Changed
+- Worker: deutlich schnelleres Encoding. Statt vier getrennter ffmpeg-Läufe
+  (Quelle wurde 4× dekodiert) wird jetzt in **einem** Lauf dekodiert und per
+  `split`-Filter auf alle Renditions verteilt — Dateinamen und Master-Playlist
+  bleiben unverändert.
+- Worker: x264-Preset von `slow` auf `fast` gesenkt und über `preset` in
+  `config/ladder.yml` konfigurierbar gemacht.
+
+### Fixed
+- Worker: Fortschrittsanzeige basiert jetzt auf ffmpegs `-progress`
+  (enkodierte Zeit / Gesamtdauer) — eine glatte, genaue Anzeige statt der
+  bisherigen stufigen Schätzung pro Rendition.
+
 ## [4.2.3] — 2026-10-20
 
 ### Fixed

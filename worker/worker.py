@@ -310,6 +310,35 @@ def audio_is_decodable(src: str) -> tuple[bool, str]:
     return True, ""
 
 
+def read_progress_pct(progress_file: str, duration: float | None) -> int | None:
+    """Fortschritt aus ffmpegs -progress-Datei (out_time / Gesamtdauer).
+
+    Liefert 0..99 (die 100 % setzt erst der 'ready'-Status) oder None, wenn noch
+    kein verwertbarer Wert vorliegt.
+    """
+    if not duration:
+        return None
+    try:
+        with open(progress_file) as f:
+            data = f.read()
+    except OSError:
+        return None
+    out_time = None
+    ended = False
+    for line in data.splitlines():
+        if line.startswith("out_time_us="):
+            v = line.split("=", 1)[1].strip()
+            if v.isdigit():
+                out_time = int(v) / 1_000_000
+        elif line.strip() == "progress=end":
+            ended = True
+    if ended:
+        return 99
+    if out_time is None:
+        return None
+    return max(0, min(99, int(out_time / duration * 100)))
+
+
 def codecs_for_profile(profile: str) -> str:
     v = {
         "baseline": "avc1.42E01E",
@@ -457,60 +486,73 @@ def encode(job_id: int, src: str, tmp_dir: str, cfg: dict, pool: ConnectionPool)
             )
 
     hls_time = int(cfg.get("hls_time_seconds", 6))
+    preset = cfg.get("preset", "fast")
     renditions = cfg["renditions"]
 
     duration = get_duration_seconds(src)
     fps = get_fps(src) or 25.0
     gop = max(24, int(round(fps * hls_time)))
 
-    expected = math.ceil(duration / hls_time) if duration else None
+    has_audio = first_audio_stream(src) is not None
 
-    # Weight each rendition by height — higher res = more work, but decoding cost is fixed
-    weights = [int(r["height"]) for r in renditions]
-    total_weight = sum(weights)
-
-    master = ["#EXTM3U", "#EXT-X-VERSION:3"]
-    start_time = datetime.now(UTC)
-    completed_weight = 0
-
-    for ridx, r in enumerate(renditions):
-        playlist = f"{r['name']}.m3u8"
-        init_file = f"init_{r['name']}.mp4"
-        segments = os.path.join(tmp_dir, f"{r['name']}_%05d.m4s")
-
+    # Ein einziger ffmpeg-Lauf: Quelle einmal dekodieren, per split-Filter auf
+    # alle Renditions verteilen, jede als eigener HLS-Ausgang (Dateinamen und
+    # Master-Playlist bleiben identisch zum vorherigen Mehr-Lauf-Verfahren).
+    n = len(renditions)
+    split_labels = "".join(f"[v{i}]" for i in range(n))
+    fc_parts = [f"[0:v]split={n}{split_labels}"]
+    for i, r in enumerate(renditions):
         h = int(r["height"])
         w = width_from_height(h)
+        fc_parts.append(
+            f"[v{i}]scale=w={w}:h={h}:force_original_aspect_ratio=decrease,"
+            f"scale=trunc(iw/2)*2:trunc(ih/2)*2[vo{i}]"
+        )
+    filter_complex = ";".join(fc_parts)
 
-        x264_extra = []
-        if r["profile"] == "baseline":
-            x264_extra = ["-bf", "0", "-refs", "1"]
+    progress_file = os.path.join(tmp_dir, ".progress")
 
-        cmd = [
-            "ffmpeg", "-y",
-            "-err_detect", "ignore_err",
-            "-strict", "experimental",
-            "-fflags", "+genpts",
-            "-i", src,
-            "-map", "0:v:0",
-            "-map", "0:a:0?",
-            "-vf",
-            f"scale=w={w}:h={h}:force_original_aspect_ratio=decrease,"
-            "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+    cmd = [
+        "ffmpeg", "-y",
+        "-err_detect", "ignore_err",
+        "-strict", "experimental",
+        "-fflags", "+genpts",
+        "-i", src,
+        "-filter_complex", filter_complex,
+        "-progress", progress_file,
+    ]
+
+    # Je Rendition eine eigene Output-Gruppe (Optionen gelten pro Ausgang).
+    for i, r in enumerate(renditions):
+        init_file = f"init_{r['name']}.mp4"
+        segments = os.path.join(tmp_dir, f"{r['name']}_%05d.m4s")
+        playlist = os.path.join(tmp_dir, f"{r['name']}.m3u8")
+
+        cmd += ["-map", f"[vo{i}]"]
+        if has_audio:
+            cmd += ["-map", "0:a:0?"]
+        cmd += [
             "-c:v", "libx264",
             "-profile:v", r["profile"],
-            "-preset", "slow",
+            "-preset", preset,
             "-pix_fmt", "yuv420p",
             "-b:v", r["v_bitrate"],
-            "-maxrate", r.get("maxrate", ""),
-            "-bufsize", r.get("bufsize", ""),
+        ]
+        if r.get("maxrate"):
+            cmd += ["-maxrate", r["maxrate"]]
+        if r.get("bufsize"):
+            cmd += ["-bufsize", r["bufsize"]]
+        cmd += [
             "-g", str(gop),
             "-keyint_min", str(gop),
             "-sc_threshold", "0",
             "-force_key_frames", f"expr:gte(t,n_forced*{hls_time})",
-            *x264_extra,
-            "-c:a", "aac",
-            "-b:a", r["a_bitrate"],
-            "-ac", "2",
+        ]
+        if r["profile"] == "baseline":
+            cmd += ["-bf", "0", "-refs", "1"]
+        if has_audio:
+            cmd += ["-c:a", "aac", "-b:a", r["a_bitrate"], "-ac", "2"]
+        cmd += [
             "-hls_time", str(hls_time),
             "-hls_playlist_type", "vod",
             "-hls_segment_type", "fmp4",
@@ -519,73 +561,72 @@ def encode(job_id: int, src: str, tmp_dir: str, cfg: dict, pool: ConnectionPool)
             "-hls_list_size", "0",
             "-hls_segment_filename", segments,
             "-f", "hls",
-            os.path.join(tmp_dir, playlist),
+            playlist,
         ]
 
-        cmd = [c for c in cmd if c]
+    start_time = datetime.now(UTC)
 
-        # setsid => neue Prozessgruppe
-        proc = subprocess.Popen(cmd, preexec_fn=os.setsid)
+    # setsid => neue Prozessgruppe
+    proc = subprocess.Popen(cmd, preexec_fn=os.setsid)
 
+    with pool.connection() as c:
+        c.execute("UPDATE videos SET ffmpeg_pid=%s WHERE id=%s", (proc.pid, job_id))
+
+    while proc.poll() is None:
         with pool.connection() as c:
-            c.execute("UPDATE videos SET ffmpeg_pid=%s WHERE id=%s", (proc.pid, job_id))
+            row = c.execute(
+                "SELECT cancel_requested FROM videos WHERE id=%s",
+                (job_id,),
+            ).fetchone()
 
-        while proc.poll() is None:
+        # Wenn Row weg ist -> delete gedrückt
+        if not row:
+            kill_process_group(proc.pid)
+            raise VideoDeleted()
+
+        # Cancel
+        if row["cancel_requested"]:
+            kill_process_group(proc.pid)
+            raise VideoCancelled()
+
+        # Progress (eine glatte Anzeige: enkodierte Zeit / Gesamtdauer)
+        pct = read_progress_pct(progress_file, duration)
+        if pct is not None:
+            elapsed = (datetime.now(UTC) - start_time).total_seconds()
+            frac = pct / 100.0
+            eta_seconds = int(elapsed * (1 - frac) / frac) if frac > 0 else 0
+            cpu = int(psutil.cpu_percent(interval=None))
+
             with pool.connection() as c:
-                row = c.execute(
-                    "SELECT cancel_requested FROM videos WHERE id=%s",
-                    (job_id,),
-                ).fetchone()
+                c.execute(
+                    "UPDATE videos SET progress=%s, eta_seconds=%s, cpu_percent=%s WHERE id=%s",
+                    (pct, eta_seconds, cpu, job_id),
+                )
+                c.execute(
+                    "UPDATE worker_heartbeat SET last_seen=now(), status='encoding', cpu_percent=%s WHERE id=1",
+                    (cpu,),
+                )
+                touch_healthcheck()
 
-            # Wenn Row weg ist -> delete gedrückt
-            if not row:
-                kill_process_group(proc.pid)
-                raise VideoDeleted()
+        time.sleep(PROGRESS_POLL_SECONDS)
 
-            # Cancel
-            if row["cancel_requested"]:
-                kill_process_group(proc.pid)
-                raise VideoCancelled()
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed (exit code {proc.returncode})")
 
-            # Progress (weighted by rendition pixel count)
-            if expected and total_weight:
-                current_segs = count_segments_for(tmp_dir, r["name"])
-                if current_segs > 0:
-                    current_fraction = min(1.0, current_segs / expected)
-                    weighted_done = completed_weight + weights[ridx] * current_fraction
-                    pct = min(99, int(weighted_done / total_weight * 100))
+    try:
+        os.remove(progress_file)
+    except OSError:
+        pass
 
-                    elapsed = (datetime.now(UTC) - start_time).total_seconds()
-                    if weighted_done > 0:
-                        eta_seconds = max(0, int(elapsed / weighted_done * (total_weight - weighted_done)))
-                    else:
-                        eta_seconds = 0
-                    cpu = int(psutil.cpu_percent(interval=None))
-
-                    with pool.connection() as c:
-                        c.execute(
-                            "UPDATE videos SET progress=%s, eta_seconds=%s, cpu_percent=%s WHERE id=%s",
-                            (pct, eta_seconds, cpu, job_id),
-                        )
-                        c.execute(
-                            "UPDATE worker_heartbeat SET last_seen=now(), status='encoding', cpu_percent=%s WHERE id=1",
-                            (cpu,),
-                        )
-                        touch_healthcheck()
-
-            time.sleep(PROGRESS_POLL_SECONDS)
-
-        if proc.returncode != 0:
-            raise RuntimeError(f"ffmpeg failed for {r['name']} (exit code {proc.returncode})")
-
-        completed_weight += weights[ridx]
-
-        # Zielwerte in master (ABR-Hints)
+    # Master-Playlist (ABR-Hints) — Layout unverändert
+    master = ["#EXTM3U", "#EXT-X-VERSION:3"]
+    for r in renditions:
+        h = int(r["height"])
+        w = width_from_height(h)
         bw = (
             int(r["v_bitrate"].replace("k", "")) +
             int(r["a_bitrate"].replace("k", ""))
         ) * 1000
-
         avg_bw = int(bw * 0.92)
         codecs = codecs_for_profile(r["profile"])
 
@@ -596,7 +637,7 @@ def encode(job_id: int, src: str, tmp_dir: str, cfg: dict, pool: ConnectionPool)
             f'FRAME-RATE={fps:.3f},'
             f'CODECS="{codecs}"'
         )
-        master.append(playlist)
+        master.append(f"{r['name']}.m3u8")
 
     with open(os.path.join(tmp_dir, "master.m3u8"), "w") as f:
         f.write("\n".join(master) + "\n")
