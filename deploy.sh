@@ -5,5 +5,8 @@ cd "$DEPLOY_PATH"
 git fetch origin main
 git reset --hard origin/main
 docker compose down
-docker compose build --no-cache
+# Mit Layer-Cache bauen: die teure ffmpeg-Schicht im Worker-Image wird nur
+# neu kompiliert, wenn sich worker/Dockerfile aendert — nicht bei jedem Deploy.
+# (Fuer einen erzwungenen Komplett-Neubau manuell: docker compose build --no-cache)
+docker compose build
 docker compose up -d
