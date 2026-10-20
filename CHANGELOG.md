@@ -5,6 +5,13 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.3.1] — 2026-10-21
+
+### Removed
+- UI: Login-Splash (die animierte Flamme beim ersten Seitenaufruf nach dem
+  Login) entfernt — Markup, JS und CSS raus. Die Grafik `flame-play.svg`
+  bleibt erhalten, weil sie weiterhin als Flamme im Kopfzeilen-Logo dient.
+
 ## [4.3.0] — 2026-10-21
 
 ### Fixed

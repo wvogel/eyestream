@@ -23,13 +23,6 @@
   {% block head %}{% endblock %}
 </head>
 <body>
-<div id="login-splash" class="login-splash" aria-hidden="true">
-  <div class="login-splash-inner">
-    {% if logo_url %}<img class="login-splash-brand" src="{{ logo_url }}" alt="">{% endif %}
-    <img class="login-splash-flame" src="/static/flame-play.svg" alt="">
-    <h2>{{ product_name }}</h2>
-  </div>
-</div>
 <header>
   <div class="header-inner">
 
@@ -241,30 +234,6 @@ function layoutPagination() {
 }
 layoutPagination();
 window.addEventListener("resize", layoutPagination);
-
-(function () {
-  const splash = document.getElementById("login-splash");
-  const key = "eyestream-login-splash-v1";
-
-  if (!splash) return;
-
-  // Zeige den Splash nur beim Session-Start.
-  if (sessionStorage.getItem(key) === "1") {
-    splash.remove();
-    return;
-  }
-
-  sessionStorage.setItem(key, "1");
-
-  document.body.classList.add("has-login-splash");
-  requestAnimationFrame(() => splash.classList.add("is-visible"));
-
-  setTimeout(() => {
-    splash.classList.add("is-hiding");
-    document.body.classList.remove("has-login-splash");
-    setTimeout(() => splash.remove(), 1150);
-  }, 2850);
-})();
 </script>
 </body>
 </html>
