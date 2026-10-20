@@ -79,6 +79,10 @@ services:
         condition: service_healthy
 
   worker:
+    # Fester Image-Name, damit das einmal gebaute Worker-Image (mit selbst
+    # kompiliertem ffmpeg) wiederverwendet werden kann — siehe WORKER_BUILD_ONCE
+    # in .env.example / deploy.sh.
+    image: eyestream-worker
     build: ./worker
     container_name: eyestream-worker
     environment:
