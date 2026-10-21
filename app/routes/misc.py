@@ -366,22 +366,22 @@ def _collect_rollup():
             for d in need:
                 c.execute("DELETE FROM view_daily WHERE day=%s", (d,))
                 c.execute("DELETE FROM view_referer WHERE day=%s", (d,))
-            for (ds, vid), h in day_hits.items():
-                c.execute(
+            if day_hits:
+                c.executemany(
                     "INSERT INTO view_daily (day, video_id, hits) VALUES (%s,%s,%s)",
-                    (ds, vid, h),
+                    [(ds, vid, h) for (ds, vid), h in day_hits.items()],
                 )
-            for (ds, vid, dom, url), h in day_ref.items():
-                c.execute(
+            if day_ref:
+                c.executemany(
                     "INSERT INTO view_referer (day, video_id, domain, url, hits) VALUES (%s,%s,%s,%s,%s)",
-                    (ds, vid, dom, url, h),
+                    [(ds, vid, dom, url, h) for (ds, vid, dom, url), h in day_ref.items()],
                 )
-            for d in need:
-                if d < today:
-                    c.execute(
-                        "INSERT INTO view_collected (day) VALUES (%s) ON CONFLICT DO NOTHING",
-                        (d,),
-                    )
+            collected = [(d,) for d in need if d < today]
+            if collected:
+                c.executemany(
+                    "INSERT INTO view_collected (day) VALUES (%s) ON CONFLICT DO NOTHING",
+                    collected,
+                )
         _rollup["ts"] = time.time()
     finally:
         lock.release()

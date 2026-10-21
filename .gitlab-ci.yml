@@ -10,6 +10,6 @@ deploy:
     - |
       env | grep '^DEPLOY_WEBHOOK' | while IFS='=' read -r name url; do
         echo "Triggering ${name}..."
-        curl -f --show-error -X POST "$url"
+        curl -fsS --connect-timeout 15 --max-time 900 -X POST "$url"
         echo " -> OK"
       done

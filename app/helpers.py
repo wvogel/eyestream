@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/data/uploads")
 HLS_DIR = os.getenv("HLS_DIR", "/data/hls")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-APP_VERSION = "Version 4.6.16"
+APP_VERSION = "Version 4.6.17"
 # Beim Image-Build eingebackener git-SHA + Build-Zeit (siehe Dockerfile/compose).
 # Dient dem Drift-Abgleich App <-> Worker in den Settings.
 APP_GIT_SHA = os.getenv("GIT_SHA", "unknown")

@@ -5,6 +5,16 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.17] — 2026-10-21
+
+### Changed
+- Deploy-Webhook (`.gitlab-ci.yml`) bekommt Timeouts: `--connect-timeout 15`
+  und `--max-time 900`, damit der CI-Job bei hängendem Endpunkt nicht endlos
+  wartet (900 s liegt über der serverseitigen Deploy-Dauer; kein Retry, um
+  Doppel-Deploys auszuschließen).
+- View-Rollup schreibt die Tagesdaten per `executemany` in einem Rutsch
+  (view_daily/view_referer/view_collected) statt Zeile für Zeile.
+
 ## [4.6.16] — 2026-10-21
 
 ### Accessibility
