@@ -5,6 +5,14 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.5.3] — 2026-10-21
+
+### Fixed
+- Stats: Der Aufrufe-Hover zeigte als Startdatum den **globalen** frühesten
+  Aufruf-Tag (frühester Tag *irgendeines* Videos im 30-Tage-Fenster) — bei
+  jungen Videos also ein viel zu altes Datum. Jetzt wird **pro Video** der
+  erste Tag mit Aufrufen genommen (`video_from` je Video-ID).
+
 ## [4.5.2] — 2026-10-21
 
 ### Changed
