@@ -5,6 +5,20 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.10] — 2026-10-21
+
+### Fixed
+- Worker-Subprozesse haben jetzt Timeouts, damit ein hängender Aufruf nicht
+  den ganzen Worker blockiert (bei `MAX_PARALLEL_JOBS=1`): `ffprobe` (60s),
+  Audio-Preflight (120s), Poster/Thumbnails (120s) — alle env-konfigurierbar.
+  Der eigentliche Encode bekommt kein Wall-Clock-Limit, sondern einen
+  Fortschritts-Stall-Watchdog (`ENCODE_STALL_SECONDS`, Default 1800s): bewegt
+  sich der Fortschritt so lange nicht, gilt ffmpeg als hängend und wird gekillt.
+
+### Added
+- Tests für die Subprozess-Timeouts (ffprobe/Audio-Preflight liefern bei
+  Timeout sauber None bzw. (False, …)).
+
 ## [4.6.9] — 2026-10-21
 
 ### Security

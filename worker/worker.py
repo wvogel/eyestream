@@ -30,6 +30,15 @@ MAX_PARALLEL_JOBS = int(os.getenv("MAX_PARALLEL_JOBS", "1"))
 PROGRESS_POLL_SECONDS = 2
 HEALTHCHECK_FILE = "/tmp/.worker_alive"
 
+# Timeouts für Subprozesse. ffprobe/Audio-Preflight/Poster/Thumbnails sind kurze
+# Operationen — hängt einer (bei MAX_PARALLEL_JOBS=1), blockiert er den ganzen
+# Worker. Der eigentliche Encode darf beliebig lange laufen und wird stattdessen
+# über einen Fortschritts-Stall-Watchdog überwacht (kein Wall-Clock-Limit).
+PROBE_TIMEOUT_SECONDS = int(os.getenv("PROBE_TIMEOUT_SECONDS", "60"))
+AUDIO_PREFLIGHT_TIMEOUT_SECONDS = int(os.getenv("AUDIO_PREFLIGHT_TIMEOUT_SECONDS", "120"))
+POSTER_TIMEOUT_SECONDS = int(os.getenv("POSTER_TIMEOUT_SECONDS", "120"))
+ENCODE_STALL_SECONDS = int(os.getenv("ENCODE_STALL_SECONDS", "1800"))
+
 
 def touch_healthcheck():
     Path(HEALTHCHECK_FILE).touch()
@@ -216,6 +225,7 @@ def get_duration_seconds(src: str) -> float | None:
             ],
             capture_output=True,
             text=True,
+            timeout=PROBE_TIMEOUT_SECONDS,
         )
         return float(p.stdout.strip())
     except Exception as exc:
@@ -236,6 +246,7 @@ def get_fps(src: str) -> float | None:
             ],
             capture_output=True,
             text=True,
+            timeout=PROBE_TIMEOUT_SECONDS,
         )
         val = p.stdout.strip()
         if "/" in val:
@@ -259,6 +270,7 @@ def probe_streams(src: str) -> list:
             ],
             capture_output=True,
             text=True,
+            timeout=PROBE_TIMEOUT_SECONDS,
         )
         data = json.loads(p.stdout)
         return data.get("streams", [])
@@ -305,20 +317,24 @@ def audio_is_decodable(src: str) -> tuple[bool, str]:
     bleibt stderr leer und der Rückgabecode ist 0. Returns (ok, detail) —
     detail ist die letzte Fehlerzeile.
     """
-    p = subprocess.run(
-        [
-            "ffmpeg",
-            "-v", "error",
-            "-strict", "experimental",
-            *audio_decoder_args(src),
-            "-i", src,
-            "-map", "0:a:0",
-            "-t", "5",
-            "-f", "null", "-",
-        ],
-        capture_output=True,
-        text=True,
-    )
+    try:
+        p = subprocess.run(
+            [
+                "ffmpeg",
+                "-v", "error",
+                "-strict", "experimental",
+                *audio_decoder_args(src),
+                "-i", src,
+                "-map", "0:a:0",
+                "-t", "5",
+                "-f", "null", "-",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=AUDIO_PREFLIGHT_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return False, f"Audio-Preflight-Timeout nach {AUDIO_PREFLIGHT_TIMEOUT_SECONDS}s"
     stderr = (p.stderr or "").strip()
     for marker in _AUDIO_FATAL_MARKERS:
         if marker in stderr:
@@ -392,6 +408,7 @@ def create_poster(src: str, outdir: str):
             os.path.join(outdir, "poster.jpg"),
         ],
         check=True,
+        timeout=POSTER_TIMEOUT_SECONDS,
     )
 
 
@@ -417,6 +434,7 @@ def create_preview_thumbnails(src: str, outdir: str, duration: float, count: int
                 ],
                 check=True,
                 capture_output=True,
+                timeout=POSTER_TIMEOUT_SECONDS,
             )
             previews.append({"t": round(t, 2), "f": fname})
         except Exception as exc:
@@ -445,6 +463,7 @@ def create_preview_thumbnails(src: str, outdir: str, duration: float, count: int
                 ],
                 check=True,
                 capture_output=True,
+                timeout=POSTER_TIMEOUT_SECONDS,
             )
             previews_lg.append({"t": round(t, 2), "f": fname})
         except Exception as exc:
@@ -592,6 +611,12 @@ def encode(job_id: int, src: str, tmp_dir: str, cfg: dict, pool: ConnectionPool)
     with pool.connection() as c:
         c.execute("UPDATE videos SET ffmpeg_pid=%s WHERE id=%s", (proc.pid, job_id))
 
+    # Stall-Watchdog: kein Wall-Clock-Limit (lange Videos dürfen lange dauern),
+    # aber bewegt sich der Fortschritt ENCODE_STALL_SECONDS lang nicht, gilt
+    # ffmpeg als hängend und wird gekillt.
+    last_pct = -1
+    last_advance = time.monotonic()
+
     while proc.poll() is None:
         with pool.connection() as c:
             row = c.execute(
@@ -627,6 +652,16 @@ def encode(job_id: int, src: str, tmp_dir: str, cfg: dict, pool: ConnectionPool)
                     (cpu,),
                 )
                 touch_healthcheck()
+
+        now_mono = time.monotonic()
+        if pct is not None and pct > last_pct:
+            last_pct = pct
+            last_advance = now_mono
+        if now_mono - last_advance > ENCODE_STALL_SECONDS:
+            kill_process_group(proc.pid)
+            raise RuntimeError(
+                f"ffmpeg stalled: kein Fortschritt seit {ENCODE_STALL_SECONDS}s"
+            )
 
         time.sleep(PROGRESS_POLL_SECONDS)
 

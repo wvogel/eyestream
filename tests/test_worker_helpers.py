@@ -253,3 +253,36 @@ def test_progress_pct_na_value(tmp_path):
     p = tmp_path / "prog"
     p.write_text("out_time_us=N/A\nprogress=continue\n")
     assert w.read_progress_pct(str(p), 10.0) is None
+
+
+# ------------------------------------------------------------------
+# Subprocess timeouts — a hung ffprobe/ffmpeg must not block the worker
+# ------------------------------------------------------------------
+
+import subprocess
+
+
+def _raise_timeout(*args, **kwargs):
+    raise subprocess.TimeoutExpired(cmd="ffprobe", timeout=kwargs.get("timeout", 1))
+
+
+def test_get_duration_timeout_returns_none(monkeypatch):
+    monkeypatch.setattr(w.subprocess, "run", _raise_timeout)
+    assert w.get_duration_seconds("x.mp4") is None
+
+
+def test_get_fps_timeout_returns_none(monkeypatch):
+    monkeypatch.setattr(w.subprocess, "run", _raise_timeout)
+    assert w.get_fps("x.mp4") is None
+
+
+def test_probe_streams_timeout_returns_empty(monkeypatch):
+    monkeypatch.setattr(w.subprocess, "run", _raise_timeout)
+    assert w.probe_streams("x.mp4") == []
+
+
+def test_audio_preflight_timeout_fails_cleanly(monkeypatch):
+    monkeypatch.setattr(w.subprocess, "run", _raise_timeout)
+    ok, detail = w.audio_is_decodable("x.mp4")
+    assert ok is False
+    assert "Timeout" in detail
