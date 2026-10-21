@@ -60,6 +60,12 @@ async def lifespan(app: FastAPI):
     from routes.misc import start_rollup_collector
     start_rollup_collector()
 
+    # Einmaliges Nachtragen der persistierten Renditions-/Größen-Meta für
+    # Bestandsvideos (im Hintergrund), damit die Übersicht ohne FS-Zugriff läuft.
+    import threading
+    from routes.videos import backfill_renditions_meta
+    threading.Thread(target=backfill_renditions_meta, name="renditions-backfill", daemon=True).start()
+
     logger.info("App started, DB pool ready.")
     yield
 

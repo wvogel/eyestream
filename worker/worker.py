@@ -143,6 +143,7 @@ def ensure_schema(conn):
     # Der Worker schreibt cpu_percent in videos — Spalte idempotent sicherstellen,
     # falls die App-Version der Tabelle (mit mehr Spalten) noch nicht lief.
     conn.execute("ALTER TABLE videos ADD COLUMN IF NOT EXISTS cpu_percent INTEGER")
+    conn.execute("ALTER TABLE videos ADD COLUMN IF NOT EXISTS renditions_meta TEXT")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS worker_heartbeat (
@@ -479,6 +480,53 @@ def create_preview_thumbnails(src: str, outdir: str, duration: float, count: int
         with open(os.path.join(outdir, "previews_lg.json"), "w") as f:
             json.dump(previews_lg, f)
         logger.info("Generated %d large preview thumbnails in %s", len(previews_lg), outdir)
+
+
+def _rendition_bytes(d: str, quality: str) -> int | None:
+    """Summe aus init-Segment + Media-Segmenten einer Rendition in einem Ordner."""
+    total = 0
+    try:
+        for fn in os.listdir(d):
+            if fn == f"init_{quality}.mp4" or (fn.startswith(f"{quality}_") and fn.endswith(".m4s")):
+                total += os.path.getsize(os.path.join(d, fn))
+    except OSError:
+        return None
+    return total or None
+
+
+def compute_renditions_meta(final_dir: str, src: str) -> str:
+    """Renditions (Auflösung/Bandbreite/Playlist + Bytes) und Originalgröße als
+    JSON — damit die Übersicht das nicht pro Aufruf vom Dateisystem holen muss.
+    Wird einmalig beim Encode-Abschluss geschrieben (videos.renditions_meta)."""
+    renditions = []
+    try:
+        with open(os.path.join(final_dir, "master.m3u8"), "r", encoding="utf-8") as f:
+            lines = f.readlines()
+    except OSError:
+        lines = []
+    for i, line in enumerate(lines):
+        if not line.startswith("#EXT-X-STREAM-INF"):
+            continue
+        attrs = {}
+        for part in line.split(":", 1)[1].split(","):
+            if "=" in part:
+                k, v = part.split("=", 1)
+                attrs[k] = v.strip().strip('"')
+        if i + 1 >= len(lines):
+            continue
+        playlist = lines[i + 1].strip()
+        quality = playlist[:-5] if playlist.endswith(".m3u8") else None
+        renditions.append({
+            "resolution": attrs.get("RESOLUTION"),
+            "bandwidth": attrs.get("BANDWIDTH"),
+            "playlist": playlist,
+            "bytes": _rendition_bytes(final_dir, quality) if quality else None,
+        })
+    try:
+        original_bytes = os.path.getsize(src)
+    except OSError:
+        original_bytes = None
+    return json.dumps({"renditions": renditions, "original_bytes": original_bytes})
 
 
 # ---------------------------------------------------------------------
@@ -887,6 +935,7 @@ def main():
                         encoded_at=%s,
                         duration_seconds=%s,
                         streams_json=%s,
+                        renditions_meta=%s,
                         ffmpeg_pid=NULL,
                         cpu_percent=NULL
                     WHERE id=%s
@@ -897,6 +946,7 @@ def main():
                         datetime.now(UTC),
                         duration,
                         json.dumps(streams),
+                        compute_renditions_meta(final_dir, src),
                         job["id"],
                     ),
                 )

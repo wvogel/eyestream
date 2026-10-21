@@ -81,7 +81,8 @@ def ensure_schema(conn):
             note TEXT DEFAULT '',
             category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
             cpu_percent INTEGER,
-            disabled INTEGER DEFAULT 0
+            disabled INTEGER DEFAULT 0,
+            renditions_meta TEXT
         )
         """
     )
@@ -90,6 +91,7 @@ def ensure_schema(conn):
     conn.execute("ALTER TABLE videos ADD COLUMN IF NOT EXISTS category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL")
     conn.execute("ALTER TABLE videos ADD COLUMN IF NOT EXISTS cpu_percent INTEGER")
     conn.execute("ALTER TABLE videos ADD COLUMN IF NOT EXISTS disabled INTEGER DEFAULT 0")
+    conn.execute("ALTER TABLE videos ADD COLUMN IF NOT EXISTS renditions_meta TEXT")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS referer_ignore (

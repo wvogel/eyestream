@@ -39,6 +39,49 @@ def _get_templates(request: Request):
     return request.app.state.templates
 
 
+def compute_meta_from_fs(vid: int, stored_name) -> dict:
+    """Renditions (inkl. Bytes) + Originalgröße vom Dateisystem ermitteln.
+
+    Fallback für Videos ohne persistierte videos.renditions_meta und Grundlage
+    für das einmalige Backfill. Form identisch zu dem, was der Worker schreibt.
+    """
+    renditions = parse_master_playlist(vid)
+    for r in renditions:
+        rname = r["playlist"][:-5] if r.get("playlist", "").endswith(".m3u8") else None
+        r["bytes"] = rendition_size_bytes(vid, rname) if rname else None
+    orig_path = os.path.join(UPLOAD_DIR, stored_name) if stored_name else None
+    original_bytes = (
+        os.path.getsize(orig_path) if orig_path and os.path.isfile(orig_path) else None
+    )
+    return {"renditions": renditions, "original_bytes": original_bytes}
+
+
+def backfill_renditions_meta():
+    """Einmaliges Nachtragen der persistierten Größen für fertige Videos, die
+    noch keine haben (Bestand vor dieser Änderung). Läuft im Hintergrund, damit
+    die Übersicht danach ohne Dateisystem-Zugriff auskommt."""
+    try:
+        with db.pool.connection() as c:
+            rows = c.execute(
+                "SELECT id, stored_name FROM videos WHERE status='ready' AND renditions_meta IS NULL"
+            ).fetchall()
+    except Exception as exc:
+        logger.warning("Backfill renditions_meta: Abfrage fehlgeschlagen: %s", exc)
+        return
+    for r in rows:
+        try:
+            meta = json.dumps(compute_meta_from_fs(r["id"], r.get("stored_name")))
+            with db.pool.connection() as c:
+                c.execute(
+                    "UPDATE videos SET renditions_meta=%s WHERE id=%s AND renditions_meta IS NULL",
+                    (meta, r["id"]),
+                )
+        except Exception as exc:
+            logger.warning("Backfill renditions_meta: Video %s übersprungen: %s", r["id"], exc)
+    if rows:
+        logger.info("Backfill renditions_meta: %d Video(s) nachgetragen.", len(rows))
+
+
 # ---------------------------------------------------------------------
 # Index / list
 # ---------------------------------------------------------------------
@@ -101,15 +144,22 @@ def index(
         d["duration_mmss"] = format_duration_mmss(d.get("duration_seconds"))
         d["encoded_local"] = format_local_dt(d.get("encoded_at"))
         d["streams"] = parse_streams(d.get("streams_json"))
-        d["renditions"] = parse_master_playlist(d["id"])
+        # Größen/Renditionen aus der persistierten Meta lesen (vom Worker beim
+        # Encode geschrieben); fehlt sie (Altbestand), einmalig vom Dateisystem.
+        meta = None
+        raw = d.get("renditions_meta")
+        if raw:
+            try:
+                meta = json.loads(raw)
+            except (ValueError, TypeError):
+                meta = None
+        if meta is None:
+            meta = compute_meta_from_fs(d["id"], d.get("stored_name"))
+        d["renditions"] = meta.get("renditions") or []
         for r in d["renditions"]:
-            rname = r["playlist"][:-5] if r.get("playlist", "").endswith(".m3u8") else None
-            r["size_label"] = human_size(rendition_size_bytes(d["id"], rname)) if rname else None
-        orig_path = os.path.join(UPLOAD_DIR, d["stored_name"]) if d.get("stored_name") else None
-        d["download_original_size"] = (
-            human_size(os.path.getsize(orig_path))
-            if orig_path and os.path.isfile(orig_path) else None
-        )
+            r["size_label"] = human_size(r["bytes"]) if r.get("bytes") is not None else None
+        ob = meta.get("original_bytes")
+        d["download_original_size"] = human_size(ob) if ob is not None else None
         d["encoding_duration"] = format_encoding_duration(
             d.get("started_at"),
             d.get("encoded_at")

@@ -5,6 +5,19 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.13] — 2026-10-21
+
+### Changed
+- Übersicht holt Renditions + Dateigrößen nicht mehr bei jedem Seitenaufruf vom
+  Dateisystem (bisher: pro Video ein `master.m3u8`-Read plus pro Rendition ein
+  Verzeichnis-Walk). Der Worker persistiert die Daten beim Encode einmalig in
+  `videos.renditions_meta` (JSON); die Übersicht liest nur noch die DB. Für
+  Bestandsvideos ohne Meta gibt es ein einmaliges Hintergrund-Backfill beim
+  App-Start und weiterhin einen Dateisystem-Fallback.
+
+### Added
+- Tests für `compute_renditions_meta` (Worker) und `compute_meta_from_fs` (App).
+
 ## [4.6.12] — 2026-10-21
 
 ### Added

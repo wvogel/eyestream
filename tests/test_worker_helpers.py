@@ -286,3 +286,46 @@ def test_audio_preflight_timeout_fails_cleanly(monkeypatch):
     ok, detail = w.audio_is_decodable("x.mp4")
     assert ok is False
     assert "Timeout" in detail
+
+
+# ------------------------------------------------------------------
+# compute_renditions_meta — persisted sizes for the overview
+# ------------------------------------------------------------------
+
+def test_compute_renditions_meta(tmp_path):
+    import json
+    d = tmp_path / "final"
+    d.mkdir()
+    (d / "master.m3u8").write_text(
+        "#EXTM3U\n#EXT-X-VERSION:3\n"
+        '#EXT-X-STREAM-INF:BANDWIDTH=5000000,AVERAGE-BANDWIDTH=4600000,'
+        'RESOLUTION=1920x1080,FRAME-RATE=25.000,CODECS="avc1.640028,mp4a.40.2"\n'
+        "1080p.m3u8\n"
+        '#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,'
+        'CODECS="avc1.64001f,mp4a.40.2"\n'
+        "720p.m3u8\n"
+    )
+    (d / "init_1080p.mp4").write_bytes(b"x" * 100)
+    (d / "1080p_000.m4s").write_bytes(b"x" * 200)
+    (d / "1080p_001.m4s").write_bytes(b"x" * 300)
+    (d / "init_720p.mp4").write_bytes(b"x" * 50)
+    (d / "720p_000.m4s").write_bytes(b"x" * 150)
+    src = tmp_path / "orig.mp4"
+    src.write_bytes(b"x" * 1234)
+
+    meta = json.loads(w.compute_renditions_meta(str(d), str(src)))
+    assert meta["original_bytes"] == 1234
+    rends = {r["playlist"]: r for r in meta["renditions"]}
+    assert rends["1080p.m3u8"] == {
+        "resolution": "1920x1080", "bandwidth": "5000000",
+        "playlist": "1080p.m3u8", "bytes": 600,
+    }
+    assert rends["720p.m3u8"]["bytes"] == 200
+    assert rends["720p.m3u8"]["resolution"] == "1280x720"
+
+
+def test_compute_renditions_meta_missing_master(tmp_path):
+    import json
+    meta = json.loads(w.compute_renditions_meta(str(tmp_path), str(tmp_path / "nope.mp4")))
+    assert meta["renditions"] == []
+    assert meta["original_bytes"] is None
