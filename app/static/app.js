@@ -689,6 +689,36 @@ function stopPreviewRotation(vid) {
   }
 }
 
+// A11y: Badge mit Tooltip auch per Tastatur/Touch bedienbar machen (Hover bleibt).
+function makeBadgeAccessible(badge) {
+  badge.setAttribute("tabindex", "0");
+  badge.setAttribute("role", "button");
+  badge.setAttribute("aria-expanded", "false");
+  function toggle() {
+    var open = badge.classList.toggle("tt-open");
+    badge.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  badge.addEventListener("click", function (e) {
+    e.stopPropagation();
+    // Klicks IM Tooltip (Links, Details-Button) nicht als Umschalten werten.
+    if (e.target.closest(".referer-tooltip")) return;
+    toggle();
+  });
+  badge.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+    else if (e.key === "Escape") {
+      badge.classList.remove("tt-open");
+      badge.setAttribute("aria-expanded", "false");
+    }
+  });
+}
+document.addEventListener("click", function () {
+  document.querySelectorAll(".video-views-badge.tt-open, .video-referer-badge.tt-open").forEach(function (b) {
+    b.classList.remove("tt-open");
+    b.setAttribute("aria-expanded", "false");
+  });
+});
+
 // Referer badges
 (function loadReferers() {
   fetch("/referers", { cache: "no-store" })
@@ -742,6 +772,7 @@ function stopPreviewRotation(vid) {
             var series = (data.video_trend || {})[vid];
             if (series && series.length) {
               badge.appendChild(buildViewsTooltip(vid, count, series));
+              makeBadgeAccessible(badge);
             } else {
               badge.title = T("video.views_title", { date: periodFor(vid) });
             }
@@ -784,6 +815,7 @@ function stopPreviewRotation(vid) {
           safeUrls.map(function (u) { return '<a class="referer-url" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(u.replace(/^https?:\/\//, '')) + '</a>'; }).join("") +
           '</div>' : '');
         badge.appendChild(tooltip);
+        makeBadgeAccessible(badge);
       });
     })
     .catch(function () {});

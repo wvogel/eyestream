@@ -45,7 +45,7 @@
   <div class="cat-list" id="cat-list">
     {% if categories %}
     {% for d in categories %}
-    <div class="cat-item" id="cat-item-{{ d.id }}" data-id="{{ d.id }}" onclick="window.location='/?cat={{ d.id }}'">
+    <div class="cat-item" id="cat-item-{{ d.id }}" data-id="{{ d.id }}" role="link" tabindex="0" onclick="window.location='/?cat={{ d.id }}'" onkeydown="if(event.key==='Enter'){window.location='/?cat={{ d.id }}'}">
       <div class="cat-item-display" id="cat-display-{{ d.id }}">
         <span class="cat-name">{{ d.name }}</span>
         <span class="cat-count pill">{{ d.video_count }} {{ t('label.video_count_other') if d.video_count != 1 else t('label.video_count_one') }}</span>

@@ -774,6 +774,10 @@ html[data-theme="dark"] .pill-help:hover {
 
 .video-referer-badge:hover .referer-tooltip,
 .video-views-badge:hover .referer-tooltip,
+.video-referer-badge:focus-within .referer-tooltip,
+.video-views-badge:focus-within .referer-tooltip,
+.video-referer-badge.tt-open .referer-tooltip,
+.video-views-badge.tt-open .referer-tooltip,
 .referer-tooltip:hover {
   visibility: visible;
   opacity: 1;
@@ -1747,4 +1751,15 @@ html[data-theme="dark"] .video-preview {
   font-weight: 600;
   font-size: .9rem;
   margin: 14px 0 0;
+}
+
+/* A11y: sichtbarer Tastatur-Fokus für klickbare Nicht-Buttons und Badges */
+.custom-select-trigger:focus-visible,
+.video-views-badge:focus-visible,
+.video-referer-badge:focus-visible,
+.pill-help:focus-visible,
+.cat-item:focus-visible {
+  outline: 2px solid var(--header-border);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }

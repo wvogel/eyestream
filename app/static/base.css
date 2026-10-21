@@ -563,8 +563,10 @@ html[data-theme="dark"] .pagination-line {
   color: var(--text);
 }
 
-.custom-select-option:hover {
+.custom-select-option:hover,
+.custom-select-option:focus {
   background: linear-gradient(120deg, rgba(255, 95, 31, 0.12), rgba(255, 154, 34, 0.1));
+  outline: none;
 }
 
 .custom-select-option.is-selected {

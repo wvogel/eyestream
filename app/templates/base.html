@@ -164,61 +164,98 @@ function esc(s) { var d = document.createElement('div'); d.textContent = s; retu
 })();
 
 (function initCustomSelects() {
+  function closeSelect(sel) {
+    sel.classList.remove("is-open");
+    var t = sel.querySelector(".custom-select-trigger");
+    if (t) t.setAttribute("aria-expanded", "false");
+  }
+
   document.addEventListener("click", function (e) {
     // Close all open dropdowns when clicking outside
     document.querySelectorAll(".custom-select.is-open").forEach(function (sel) {
-      if (!sel.contains(e.target)) {
-        sel.classList.remove("is-open");
-      }
+      if (!sel.contains(e.target)) closeSelect(sel);
     });
   });
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
-      document.querySelectorAll(".custom-select.is-open").forEach(function (sel) {
-        sel.classList.remove("is-open");
-      });
+      document.querySelectorAll(".custom-select.is-open").forEach(closeSelect);
     }
   });
 
   document.querySelectorAll(".custom-select").forEach(function (sel) {
     var trigger = sel.querySelector(".custom-select-trigger");
-    var options = sel.querySelectorAll(".custom-select-option");
+    var optionsWrap = sel.querySelector(".custom-select-options");
+    var options = Array.prototype.slice.call(sel.querySelectorAll(".custom-select-option"));
+
+    // Tastatur/Screenreader: Trigger als Button, Optionen als Listbox.
+    trigger.setAttribute("role", "button");
+    trigger.setAttribute("tabindex", "0");
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    if (optionsWrap) optionsWrap.setAttribute("role", "listbox");
+    options.forEach(function (o) {
+      o.setAttribute("role", "option");
+      o.setAttribute("tabindex", "-1");
+      o.setAttribute("aria-selected", o.classList.contains("is-selected") ? "true" : "false");
+    });
+
+    function openList() {
+      document.querySelectorAll(".custom-select.is-open").forEach(function (other) {
+        if (other !== sel) closeSelect(other);
+      });
+      sel.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+    }
+    function focusOption(i) {
+      if (i < 0) i = 0;
+      if (i > options.length - 1) i = options.length - 1;
+      if (options[i]) options[i].focus();
+    }
+    function choose(opt) {
+      var val = opt.dataset.value;
+      var label = opt.textContent;
+      sel.dataset.value = val;
+      options.forEach(function (o) {
+        o.classList.remove("is-selected");
+        o.setAttribute("aria-selected", "false");
+      });
+      opt.classList.add("is-selected");
+      opt.setAttribute("aria-selected", "true");
+      trigger.childNodes[0].textContent = label + " ";
+      trigger.classList.toggle("is-placeholder", !val);
+      var hidden = sel.querySelector("input[type=hidden]");
+      if (hidden) hidden.value = val;
+      sel.dispatchEvent(new CustomEvent("change", { detail: { value: val, label: label } }));
+    }
 
     trigger.addEventListener("click", function (e) {
       e.stopPropagation();
-      // Close others
-      document.querySelectorAll(".custom-select.is-open").forEach(function (other) {
-        if (other !== sel) other.classList.remove("is-open");
-      });
-      sel.classList.toggle("is-open");
+      if (sel.classList.contains("is-open")) closeSelect(sel);
+      else openList();
+    });
+    trigger.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        openList();
+        var cur = sel.querySelector(".custom-select-option.is-selected") || options[0];
+        if (cur) cur.focus();
+      }
     });
 
-    options.forEach(function (opt) {
+    options.forEach(function (opt, idx) {
       opt.addEventListener("click", function (e) {
         e.stopPropagation();
-        var val = opt.dataset.value;
-        var label = opt.textContent;
-        sel.dataset.value = val;
-
-        // Update selected state
-        options.forEach(function (o) { o.classList.remove("is-selected"); });
-        opt.classList.add("is-selected");
-
-        // Update trigger text
-        trigger.childNodes[0].textContent = label + " ";
-
-        // Update placeholder state
-        trigger.classList.toggle("is-placeholder", !val);
-
-        // Update hidden input if present
-        var hidden = sel.querySelector("input[type=hidden]");
-        if (hidden) hidden.value = val;
-
-        sel.classList.remove("is-open");
-
-        // Dispatch change event
-        sel.dispatchEvent(new CustomEvent("change", { detail: { value: val, label: label } }));
+        choose(opt);
+        closeSelect(sel);
+      });
+      opt.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(opt); closeSelect(sel); trigger.focus(); }
+        else if (e.key === "ArrowDown") { e.preventDefault(); focusOption(idx + 1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); focusOption(idx - 1); }
+        else if (e.key === "Home") { e.preventDefault(); focusOption(0); }
+        else if (e.key === "End") { e.preventDefault(); focusOption(options.length - 1); }
+        else if (e.key === "Escape") { e.preventDefault(); closeSelect(sel); trigger.focus(); }
       });
     });
   });

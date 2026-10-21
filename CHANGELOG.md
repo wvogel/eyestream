@@ -5,6 +5,21 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.16] — 2026-10-21
+
+### Accessibility
+- Custom-Select-Dropdowns sind jetzt tastaturbedienbar und mit ARIA ausgezeichnet:
+  Trigger als `role=button` (Tab-Fokus, Enter/Space/Pfeil öffnet), Optionen als
+  `role=option` in einer `listbox` mit Pfeil-/Home-/End-/Enter-/Esc-Navigation
+  und `aria-selected`/`aria-expanded`. Sichtbarer Fokusring. Maus-Verhalten
+  unverändert.
+- Klickbare Nicht-Buttons fokussier- und per Tastatur auslösbar gemacht
+  (HLS-Hilfe-Pill → `role=button`, Bereichs-Zeile in den Settings → `role=link`,
+  jeweils mit Enter-/Space-Handler).
+- Hover-Tooltips (Aufrufe/Referer) öffnen jetzt auch per Tastatur-Fokus
+  (`:focus-within`) und per Tap/Klick (Toggle mit `aria-expanded`), schließen
+  bei Klick außerhalb oder Escape — vorher nur Hover.
+
 ## [4.6.15] — 2026-10-21
 
 ### Changed
