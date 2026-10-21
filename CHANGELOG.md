@@ -5,6 +5,14 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.14] — 2026-10-21
+
+### Changed
+- Build-Stand-Karte in den Settings hübscher: ausgerichtetes Label/Wert-Raster,
+  SHA als Chip (Sand/Sage bzw. Dark-Tokens), lokal formatierte Build-Zeit statt
+  rohem ISO-String, grüner Haken bei Gleichstand, roter Chip + Warnung bei Drift.
+  In hell und dunkel geprüft.
+
 ## [4.6.13] — 2026-10-21
 
 ### Changed

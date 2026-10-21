@@ -1700,8 +1700,51 @@ html[data-theme="dark"] .video-preview {
 }
 
 /* Build-Stand-Karte in den Settings (App-/Worker-Version) */
-.build-info { display: grid; gap: 4px; margin: 0 0 4px; }
-.build-info > div { display: flex; gap: 8px; align-items: baseline; }
-.build-info dt { color: var(--muted, #666); min-width: 90px; }
-.build-info dd { margin: 0; }
-.build-warn { color: var(--critical, #c0392b); font-weight: 600; margin: 8px 0 0; }
+.build-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 20px;
+  align-items: center;
+  margin-top: 14px;
+}
+.build-label {
+  color: var(--text);
+  opacity: .6;
+  font-size: .9rem;
+}
+.build-val {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.build-grid .sha {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .95rem;
+  background: var(--surface-2);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 3px 10px;
+  color: var(--text);
+  letter-spacing: .02em;
+}
+.build-grid .sha-bad {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.build-time {
+  color: var(--text);
+  opacity: .55;
+  font-size: .85rem;
+}
+.build-ok {
+  color: var(--success);
+  font-weight: 700;
+  font-size: 1rem;
+}
+.build-warn {
+  color: var(--danger);
+  font-weight: 600;
+  font-size: .9rem;
+  margin: 14px 0 0;
+}

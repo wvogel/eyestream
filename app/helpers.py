@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/data/uploads")
 HLS_DIR = os.getenv("HLS_DIR", "/data/hls")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-APP_VERSION = "Version 4.6.13"
+APP_VERSION = "Version 4.6.14"
 # Beim Image-Build eingebackener git-SHA + Build-Zeit (siehe Dockerfile/compose).
 # Dient dem Drift-Abgleich App <-> Worker in den Settings.
 APP_GIT_SHA = os.getenv("GIT_SHA", "unknown")
@@ -363,13 +363,19 @@ def _get_worker_health():
         from datetime import UTC
         age = (datetime.now(UTC) - row["last_seen"]).total_seconds()
         worker_ver = row.get("version")
+        bt = row.get("build_time")
+        try:
+            bt_local = format_local_dt(bt) if bt else None
+        except Exception:
+            bt_local = bt
         return {
             "status": "ok" if age < 30 else "stale",
             "worker_status": row["status"],
             "last_seen_seconds_ago": int(age),
             "cpu_percent": row.get("cpu_percent"),
             "version": worker_ver,
-            "build_time": row.get("build_time"),
+            "build_time": bt,
+            "build_time_local": bt_local,
             "app_version": APP_GIT_SHA,
             # Der Worker läuft auf einem anderen Build als die App (z. B. weil
             # der Worker unter WORKER_BUILD_ONCE nicht neu gebaut wurde).

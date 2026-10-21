@@ -9,13 +9,17 @@
 <div class="card settings-card">
   <h2 class="settings-section-title">{{ t('settings.build_info') }}</h2>
   <p class="settings-section-desc">{{ t('settings.build_info_desc') }}</p>
-  <dl class="build-info">
-    <div><dt>{{ t('settings.app_build') }}</dt><dd><code>{{ worker.app_version or '—' }}</code></dd></div>
-    <div>
-      <dt>{{ t('settings.worker_build') }}</dt>
-      <dd><code>{{ worker.version or t('settings.worker_unknown') }}</code>{% if worker.build_time %} · {{ worker.build_time }}{% endif %}</dd>
-    </div>
-  </dl>
+  <div class="build-grid">
+    <span class="build-label">{{ t('settings.app_build') }}</span>
+    <span class="build-val"><code class="sha">{{ worker.app_version or '—' }}</code></span>
+
+    <span class="build-label">{{ t('settings.worker_build') }}</span>
+    <span class="build-val">
+      <code class="sha{% if worker.build_mismatch %} sha-bad{% endif %}">{{ worker.version or t('settings.worker_unknown') }}</code>
+      {% if worker.build_time_local %}<span class="build-time">{{ worker.build_time_local }}</span>{% endif %}
+      {% if not worker.build_mismatch and worker.version and worker.version == worker.app_version %}<span class="build-ok" title="{{ t('settings.build_ok') }}">✓</span>{% endif %}
+    </span>
+  </div>
   {% if worker.build_mismatch %}
   <p class="build-warn">⚠ {{ t('settings.build_mismatch_warn') }}</p>
   {% endif %}

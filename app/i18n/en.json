@@ -155,6 +155,7 @@
   "settings.app_build": "App",
   "settings.worker_build": "Worker",
   "settings.worker_unknown": "unknown",
+  "settings.build_ok": "App and worker are on the same build",
   "settings.build_mismatch_warn": "The worker is running an older build than the app. If the worker code changed, rebuild it (docker compose build worker).",
   "settings.categories": "Categories",
   "settings.categories_desc": "Categories are assigned during upload and can be used as filters in the overview.",
