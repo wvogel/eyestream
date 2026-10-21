@@ -5,6 +5,15 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.2] — 2026-10-21
+
+### Changed
+- Caching: HTML-Antworten werden jetzt mit `Cache-Control: no-cache`
+  ausgeliefert (bei jedem Aufruf revalidiert), content-gehashte Assets
+  (`/static/...?v=<hash>`) mit `public, max-age=31536000, immutable`. Dadurch
+  greifen neue Deploys automatisch beim nächsten Seitenaufruf — ohne dass
+  Betrachter hart neu laden oder den Cache leeren müssen.
+
 ## [4.6.1] — 2026-10-21
 
 ### Changed
