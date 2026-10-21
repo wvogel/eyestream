@@ -36,5 +36,15 @@ if [ "$worker_build_once" = "true" ] && docker image inspect eyestream-worker >/
 else
   docker compose up -d --build
 fi
+
+# Nginx-Konfig neu laden: der public-Container bleibt beim Deploy oben (kein
+# `down` mehr), daher greift eine geänderte default.conf nicht von selbst.
+# Erst validieren (nginx -t), dann grazil reloaden — eine kaputte Config würde
+# den Proxy sonst lahmlegen; schlägt die Prüfung fehl, bleibt die alte aktiv.
+if docker compose exec -T public nginx -t; then
+  docker compose exec -T public nginx -s reload
+else
+  echo "WARN: nginx -t fehlgeschlagen — Reload übersprungen, alte Config bleibt aktiv." >&2
+fi
 }
 exit

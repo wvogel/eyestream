@@ -5,6 +5,18 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.11] — 2026-10-21
+
+### Fixed
+- compose: invertierte `depends_on`-Richtung bereinigt — `postgres` hängt von
+  nichts mehr ab, `app` nur noch von `postgres` (vorher beide fälschlich von
+  `public`/Nginx).
+- `deploy.sh` lädt die Nginx-Konfig nach dem Deploy neu (`nginx -t` zum
+  Validieren, dann grazil `nginx -s reload`). Nötig, weil der `public`-Container
+  seit dem `down`-losen Deploy oben bleibt und eine geänderte `default.conf`
+  sonst nicht mehr griffe; eine ungültige Config wird erkannt und der Reload
+  übersprungen (alte Config bleibt aktiv).
+
 ## [4.6.10] — 2026-10-21
 
 ### Fixed
