@@ -115,6 +115,35 @@ def ensure_schema(conn):
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS view_daily (
+            day DATE NOT NULL,
+            video_id INTEGER NOT NULL,
+            hits INTEGER NOT NULL,
+            PRIMARY KEY (day, video_id)
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS view_referer (
+            day DATE NOT NULL,
+            video_id INTEGER NOT NULL,
+            domain TEXT NOT NULL,
+            url TEXT NOT NULL,
+            hits INTEGER NOT NULL,
+            PRIMARY KEY (day, video_id, domain, url)
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS view_collected (
+            day DATE PRIMARY KEY
+        )
+        """
+    )
 
     # Seed default ignore patterns
     from helpers import REFERER_IGNORE_SEEDS
@@ -129,6 +158,8 @@ def ensure_schema(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_videos_status_queued_at_id ON videos (status, queued_at, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_videos_orig_name_trgm ON videos USING GIN (orig_name gin_trgm_ops)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_videos_note_trgm ON videos USING GIN (note gin_trgm_ops)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_view_daily_day ON view_daily (day)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_view_referer_day ON view_referer (day)")
 
 
 # ---------------------------------------------------------------------

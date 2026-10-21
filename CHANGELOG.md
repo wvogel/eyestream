@@ -5,6 +5,17 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.5.0] — 2026-10-21
+
+### Added
+- Aufruf-Statistik jetzt über **30 Tage** (statt 4) aus einem persistenten
+  DB-Rollup (`view_daily`/`view_referer`), unabhängig von der NPM-Log-Rotation.
+  Ein Hintergrund-Sammler schreibt die Tageswerte ≥1×/Stunde in die DB — auch
+  ohne Zugriff. Bei Zugriff aktualisiert `/referers` den heutigen Tag
+  zusätzlich auf ≤10 min. Die Logs werden dadurch nicht mehr bei jedem Aufruf
+  über das ganze Fenster neu geparst; finalisierte Tage sind in
+  `view_collected` markiert.
+
 ## [4.4.1] — 2026-10-21
 
 ### Changed

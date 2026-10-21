@@ -2,6 +2,7 @@ import os
 import re
 import time
 import subprocess
+import threading
 import logging
 from collections import defaultdict
 from datetime import datetime, UTC, timedelta
@@ -23,6 +24,9 @@ router = APIRouter()
 _referer_cache: dict = {"data": None, "ts": 0}
 
 REFERER_IGNORE_DOMAINS = set([s.strip() for s in REFERER_IGNORE_SEEDS.split(",") if s.strip()] + ["localhost", "127.0.0.1", "-", ""])
+
+REFERER_DAYS = 30
+_rollup: dict = {"ts": 0.0, "lock": threading.Lock()}
 
 
 def _get_templates(request: Request):
@@ -224,6 +228,125 @@ def search_suggest(q: str = Query("")):
 # Referers
 # ---------------------------------------------------------------------
 
+_RE_DATE = re.compile(r'\[(\d{2}/\w{3}/\d{4}):')
+_RE_VID = re.compile(r'"/(\d+)/master\.m3u8|"/embed/(\d+)')
+_RE_REF = re.compile(r'"([^"]*)"$')
+_MONTHS = {"Jan": "01", "Feb": "02", "Mar": "03", "Apr": "04", "May": "05", "Jun": "06",
+           "Jul": "07", "Aug": "08", "Sep": "09", "Oct": "10", "Nov": "11", "Dec": "12"}
+
+
+def _log_files():
+    if not NPM_SITE_ID or not os.path.isdir(NPM_LOG_DIR):
+        return []
+    return sorted(
+        [os.path.join(NPM_LOG_DIR, f) for f in os.listdir(NPM_LOG_DIR)
+         if f.startswith(f"proxy-host-{NPM_SITE_ID}_access.log")],
+        reverse=True,
+    )
+
+
+def _mtime_ok(path, cutoff_ts):
+    try:
+        return os.path.getmtime(path) >= cutoff_ts
+    except OSError:
+        return False
+
+
+def _collect_rollup():
+    """NPM-Logs in die Rollup-Tabellen view_daily/view_referer einsammeln.
+
+    Der heutige Tag wird bei jedem Lauf neu berechnet (noch nicht final),
+    fehlende Vergangenheitstage werden nachgeholt. Finalisierte Tage sind in
+    view_collected markiert und werden nicht erneut gescannt.
+    """
+    if not NPM_SITE_ID:
+        return
+    lock = _rollup["lock"]
+    if not lock.acquire(blocking=False):
+        return
+    try:
+        files = _log_files()
+        today = datetime.now(UTC).date()
+        window_start = today - timedelta(days=REFERER_DAYS - 1)
+        with db.pool.connection() as c:
+            done = {r["day"] for r in c.execute(
+                "SELECT day FROM view_collected WHERE day >= %s", (window_start,)
+            ).fetchall()}
+        need = set()
+        d = window_start
+        while d <= today:
+            if d == today or d not in done:
+                need.add(d)
+            d += timedelta(days=1)
+        if not need:
+            return
+        need_str = {d.isoformat() for d in need}
+
+        min_day = min(need)
+        cutoff_ts = datetime(min_day.year, min_day.month, min_day.day, tzinfo=UTC).timestamp()
+        recent = [f for f in files if _mtime_ok(f, cutoff_ts)]
+
+        day_hits: dict = defaultdict(int)
+        day_ref: dict = defaultdict(int)
+        if recent:
+            try:
+                cmd = ["zgrep", "-h", "-e", "master.m3u8", "-e", "/embed/"] + recent
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+                for line in res.stdout.splitlines():
+                    dm = _RE_DATE.search(line)
+                    if not dm:
+                        continue
+                    dd, mm, yy = dm.group(1).split("/")
+                    log_date = f"{yy}-{_MONTHS.get(mm, '01')}-{dd}"
+                    if log_date not in need_str:
+                        continue
+                    vm = _RE_VID.search(line)
+                    if not vm:
+                        continue
+                    vid = int(vm.group(1) or vm.group(2))
+                    day_hits[(log_date, vid)] += 1
+                    rm = _RE_REF.search(line.rstrip())
+                    if not rm:
+                        continue
+                    ref = rm.group(1)
+                    if not ref or ref == "-":
+                        continue
+                    domain = ref.split("//", 1)[1].split("/")[0].split(":")[0] if "//" in ref else ref
+                    if domain in REFERER_IGNORE_DOMAINS:
+                        continue
+                    clean = ref.split("?")[0].rstrip("/")
+                    if clean.startswith("http://"):
+                        clean = "https://" + clean[7:]
+                    day_ref[(log_date, vid, domain, clean)] += 1
+            except Exception as exc:
+                logger.warning("Rollup-Scan fehlgeschlagen: %s", exc)
+                return
+
+        with db.pool.connection() as c:
+            for d in need:
+                c.execute("DELETE FROM view_daily WHERE day=%s", (d,))
+                c.execute("DELETE FROM view_referer WHERE day=%s", (d,))
+            for (ds, vid), h in day_hits.items():
+                c.execute(
+                    "INSERT INTO view_daily (day, video_id, hits) VALUES (%s,%s,%s)",
+                    (ds, vid, h),
+                )
+            for (ds, vid, dom, url), h in day_ref.items():
+                c.execute(
+                    "INSERT INTO view_referer (day, video_id, domain, url, hits) VALUES (%s,%s,%s,%s,%s)",
+                    (ds, vid, dom, url, h),
+                )
+            for d in need:
+                if d < today:
+                    c.execute(
+                        "INSERT INTO view_collected (day) VALUES (%s) ON CONFLICT DO NOTHING",
+                        (d,),
+                    )
+        _rollup["ts"] = time.time()
+    finally:
+        lock.release()
+
+
 @router.get("/referers")
 def get_referers():
     if not NPM_SITE_ID:
@@ -233,121 +356,64 @@ def get_referers():
     if _referer_cache["data"] is not None and now - _referer_cache["ts"] < 600:
         return _referer_cache["data"]
 
-    log_dir = NPM_LOG_DIR
-    if not os.path.isdir(log_dir):
-        return {"referers": {}}
+    # Bei Zugriff den heutigen Tag auf <=10 min aktualisieren.
+    if now - _rollup["ts"] > 600:
+        _collect_rollup()
 
-    log_files = sorted(
-        [f for f in os.listdir(log_dir)
-         if f.startswith(f"proxy-host-{NPM_SITE_ID}_access.log")],
-        reverse=True,
-    )
-
-    if not log_files:
-        return {"referers": {}}
-
-    # Load ignore patterns from DB
+    cutoff = datetime.now(UTC).date() - timedelta(days=REFERER_DAYS - 1)
     with db.pool.connection() as c:
-        ignore_rows = c.execute("SELECT pattern FROM referer_ignore").fetchall()
-    ignore_patterns = [r["pattern"] for r in ignore_rows]
+        ignore_patterns = [r["pattern"] for r in c.execute("SELECT pattern FROM referer_ignore").fetchall()]
+        vd = c.execute("SELECT video_id, day, hits FROM view_daily WHERE day >= %s", (cutoff,)).fetchall()
+        vr = c.execute("SELECT video_id, domain, url, hits FROM view_referer WHERE day >= %s", (cutoff,)).fetchall()
 
-    # Use grep/zgrep for performance on large log files (200MB+)
-    REFERER_DAYS = 4
+    views: dict = defaultdict(int)
+    trend_by_day: dict = defaultdict(int)
+    for r in vd:
+        views[str(r["video_id"])] += r["hits"]
+        trend_by_day[r["day"].isoformat()] += r["hits"]
 
-    referer_domains: dict[str, set] = defaultdict(set)
-    referer_urls: dict[str, set] = defaultdict(set)
-    global_domain_counts: dict[str, int] = defaultdict(int)
-    video_views: dict[str, int] = defaultdict(int)
-    daily_hits: dict[str, int] = defaultdict(int)
-    vid_re = re.compile(r'"/(\d+)/master\.m3u8|"/embed/(\d+)')
-    ref_re = re.compile(r'"([^"]*)"$')
-    date_re = re.compile(r'\[(\d{2}/\w{3}/\d{4}):')
-
-    cutoff_dt = datetime.now(UTC) - timedelta(days=REFERER_DAYS)
-    cutoff_ts = cutoff_dt.timestamp()
-    cutoff_date = cutoff_dt.strftime("%Y-%m-%d")
-    _month_map = {"Jan":"01","Feb":"02","Mar":"03","Apr":"04","May":"05","Jun":"06",
-                  "Jul":"07","Aug":"08","Sep":"09","Oct":"10","Nov":"11","Dec":"12"}
-
-    # Filter to files newer than cutoff
-    recent_files = []
-    for fname in log_files:
-        fpath = os.path.join(log_dir, fname)
-        try:
-            if os.path.getmtime(fpath) >= cutoff_ts:
-                recent_files.append(fpath)
-        except OSError:
-            pass
-
-    if not recent_files:
-        _referer_cache["data"] = {"referers": {}, "top_domains": []}
-        _referer_cache["ts"] = now
-        return _referer_cache["data"]
-
-    try:
-        cmd = ["zgrep", "-h", "-e", "master.m3u8", "-e", "/embed/"] + recent_files
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-
-        for line in result.stdout.splitlines():
-                # Filter by date in log line
-                dm = date_re.search(line)
-                if dm:
-                    try:
-                        d, m, y = dm.group(1).split("/")
-                        log_date = f"{y}-{_month_map.get(m,'01')}-{d}"
-                        if log_date < cutoff_date:
-                            continue
-                    except (ValueError, KeyError):
-                        pass
-
-                vm = vid_re.search(line)
-                if not vm:
-                    continue
-                vid_id = vm.group(1) or vm.group(2)
-
-                # Count views and daily trend
-                video_views[vid_id] += 1
-                if dm:
-                    daily_hits[log_date] += 1
-
-                rm = ref_re.search(line.rstrip())
-                if not rm:
-                    continue
-                ref = rm.group(1)
-                if not ref or ref == "-":
-                    continue
-
-                try:
-                    domain = ref.split("//", 1)[1].split("/")[0].split(":")[0] if "//" in ref else ref
-                except (IndexError, ValueError):
-                    domain = ref
-
-                if domain not in REFERER_IGNORE_DOMAINS and not any(p in domain for p in ignore_patterns):
-                    referer_domains[vid_id].add(domain)
-                    global_domain_counts[domain] += 1
-                    clean_url = ref.split("?")[0].rstrip("/")
-                    if clean_url.startswith("http://"):
-                        clean_url = "https://" + clean_url[7:]
-                    referer_urls[vid_id].add(clean_url)
-    except Exception as exc:
-        logger.warning("Error reading NPM logs: %s", exc)
+    referer_domains: dict = defaultdict(set)
+    referer_urls: dict = defaultdict(set)
+    global_domain_counts: dict = defaultdict(int)
+    for r in vr:
+        domain = r["domain"]
+        if any(p in domain for p in ignore_patterns):
+            continue
+        vid = str(r["video_id"])
+        referer_domains[vid].add(domain)
+        referer_urls[vid].add(r["url"])
+        global_domain_counts[domain] += r["hits"]
 
     per_video = {
-        vid: {
-            "domains": sorted(referer_domains[vid]),
-            "urls": sorted(referer_urls[vid]),
-        }
+        vid: {"domains": sorted(referer_domains[vid]), "urls": sorted(referer_urls[vid])}
         for vid in referer_domains
     }
     top_domains = sorted(global_domain_counts.items(), key=lambda x: -x[1])
-    trend = sorted([{"date": d, "hits": h} for d, h in daily_hits.items()], key=lambda x: x["date"])
+    trend = sorted([{"date": d, "hits": h} for d, h in trend_by_day.items()], key=lambda x: x["date"])
     response = {
         "referers": per_video,
         "top_domains": [{"domain": d, "hits": h} for d, h in top_domains],
-        "views": dict(video_views),
+        "views": dict(views),
         "trend": trend,
     }
     _referer_cache["data"] = response
     _referer_cache["ts"] = now
-
     return response
+
+
+def _rollup_loop():
+    while True:
+        try:
+            _collect_rollup()
+        except Exception as exc:
+            logger.warning("Rollup-Loop: %s", exc)
+        time.sleep(3600)
+
+
+def start_rollup_collector():
+    """Hintergrund-Thread: sammelt Aufrufe >=1x/Stunde in die DB — auch ohne
+    Zugriff. Bei Zugriff aktualisiert get_referers den heutigen Tag zusaetzlich
+    auf <=10 min."""
+    if not NPM_SITE_ID:
+        return
+    threading.Thread(target=_rollup_loop, name="view-rollup", daemon=True).start()

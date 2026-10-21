@@ -120,7 +120,7 @@ The overview shows the file size per option; downloads are recorded in the activ
 
 - Pie chart: Uploads/HLS/System/Free
 - Categories: interactively sortable (name = alphabetical, bars = by count), persistent in localStorage
-- Trend graph: playlist views over the last 4 days (SVG line chart)
+- Trend graph: playlist views over the last 30 days (SVG line chart)
 - Top referers: domains with hit counts
 - Warnings: disk >90%, orphaned upload files (expandable)
 
@@ -312,6 +312,7 @@ pytest tests/ -v
 
 Full history: [`CHANGELOG.md`](../CHANGELOG.md) in the repo. Highlights:
 
+- **v4.5** — view analytics over **30 days** from a persistent DB rollup (background collector ≥1×/h, current day ≤10 min on access)
 - **v4.4** — UI aligned to the **Smile Eyes design** (colors: paper/sand/sage/navy, dark tokens, yellow header hover); the orange-red fire effect and orange highlights are kept
 - **v4.3** — worker builds ffmpeg with **libfdk_aac** (xHE-AAC/USAC decoded reliably); **single-pass encoding** (decode once, `split` filter) + preset `fast`; login splash removed; optional `WORKER_BUILD_ONCE`; deploy with layer cache
 - **v4.2** — security headers, CSRF protection, SRI hashes, Google Fonts removed (GDPR); weighted encoding ETA; Python 3.14, Valkey 9; icon font → inline SVGs; video download; content-hash cache busting

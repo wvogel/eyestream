@@ -120,7 +120,7 @@ Die Übersicht zeigt je Option die Dateigröße; Downloads werden im Aktivitäts
 
 - Kuchendiagramm: Uploads/HLS/System/Frei
 - Bereiche: interaktiv sortierbar (Name = alphabetisch, Bars = nach Anzahl), persistent in localStorage
-- Trend-Graph: Playlist-Aufrufe der letzten 4 Tage (SVG-Liniendiagramm)
+- Trend-Graph: Playlist-Aufrufe der letzten 30 Tage (SVG-Liniendiagramm)
 - Top-Referer: Domains mit Hit-Counts
 - Warnungen: Disk >90%, verwaiste Upload-Dateien (aufklappbar)
 
@@ -312,6 +312,7 @@ pytest tests/ -v
 
 Vollständige Historie: [`CHANGELOG.md`](../CHANGELOG.md) im Repo. Highlights:
 
+- **v4.5** — Aufruf-Statistik über **30 Tage** aus einem persistenten DB-Rollup (Hintergrund-Sammler ≥1×/Std., bei Zugriff heutiger Tag ≤10 min)
 - **v4.4** — UI an das **Smile Eyes Design** angeglichen (Farben: Paper/Sand/Sage/Navy, Dark-Tokens, Header-Hover Gelb); der Orange-Rot-Feuereffekt und die Orange-Highlights bleiben
 - **v4.3** — Worker baut ffmpeg mit **libfdk_aac** (xHE-AAC/USAC zuverlässig dekodiert); **Single-Pass-Encoding** (Quelle einmal dekodieren, `split`-Filter) + Preset `fast`; Login-Splash entfernt; optionales `WORKER_BUILD_ONCE`; Deploy mit Layer-Cache
 - **v4.2** — Security-Header, CSRF-Schutz, SRI-Hashes, Google Fonts entfernt (DSGVO); gewichtete Encoding-ETA; Python 3.14, Valkey 9; Icon-Font → inline SVGs; Video-Download; Content-Hash-Cache-Busting

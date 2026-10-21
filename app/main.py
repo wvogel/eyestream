@@ -54,6 +54,12 @@ async def lifespan(app: FastAPI):
     with db.pool.connection() as c:
         c.execute("DELETE FROM activity_log WHERE ts < now() - INTERVAL '90 days'")
 
+    # Hintergrund-Sammler für die Aufruf-Statistik (Rollup in die DB,
+    # >=1x/Stunde — auch ohne Zugriff). Bei Zugriff aktualisiert /referers
+    # den heutigen Tag zusätzlich auf <=10 min.
+    from routes.misc import start_rollup_collector
+    start_rollup_collector()
+
     logger.info("App started, DB pool ready.")
     yield
 

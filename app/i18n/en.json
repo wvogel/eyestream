@@ -60,7 +60,7 @@
   "video.status_disabled": "Disabled",
   "video.status_waiting_full": "Waiting for encoding",
   "video.no_category": "No category",
-  "video.views_title": "Playlist loads (last 4 days)",
+  "video.views_title": "Playlist loads (last 30 days)",
 
   "label.note": "Note",
   "label.category": "Category",
@@ -172,7 +172,7 @@
   "modal.url_text_wiki": "A ready-made player including the chosen thumbnail. Ideal for embedding in your <strong>knowledge base</strong> (Outline Wiki): paste the URL and select \"Embed\".",
 
   "referer.embedded_on": "Embedded on",
-  "referer.last_4_days": "(last 4 days)",
+  "referer.last_4_days": "(last 30 days)",
 
   "embed.not_found": "Video not found",
   "embed.unavailable": "This video is not available.",
