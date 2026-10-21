@@ -694,6 +694,9 @@ function stopPreviewRotation(vid) {
     .then(function (data) {
       if (!data) return;
       var periodDays = data.period_days || 30;
+      var periodLabel = data.period_from
+        ? new Date(data.period_from).toLocaleDateString(LANG === "de" ? "de-DE" : "en-US")
+        : "";
 
       if (data.views) {
         Object.keys(data.views).forEach(function (vid) {
@@ -703,7 +706,7 @@ function stopPreviewRotation(vid) {
           if (count > 0) {
             badge.hidden = false;
             badge.innerText = count.toLocaleString(LANG === "de" ? "de-DE" : "en-US") + " " + T("stat.views");
-            badge.title = T("video.views_title", { days: periodDays });
+            badge.title = T("video.views_title", { date: periodLabel });
           }
         });
       }
@@ -732,7 +735,7 @@ function stopPreviewRotation(vid) {
 
         var safeUrls = urls.filter(function (u) { return u.indexOf("https://") === 0; });
         tooltip.innerHTML =
-          '<strong>' + T("referer.embedded_on") + '</strong> <span class="referer-period">' + T("referer.last_4_days", { days: periodDays }) + '</span>' +
+          '<strong>' + T("referer.embedded_on") + '</strong> <span class="referer-period">' + T("referer.last_4_days", { date: periodLabel }) + '</span>' +
           '<div class="referer-domain-grid">' +
           domains.map(function (d) {
             return '<span class="referer-domain-count">' + (domainUrlCounts[d] || '') + '</span><span class="referer-domain">' + esc(d) + '</span>';

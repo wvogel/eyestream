@@ -5,6 +5,14 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.5.2] — 2026-10-21
+
+### Changed
+- Stats: Aufrufe-Hover und Referer-Popup zeigen jetzt das **Startdatum** der
+  vorhandenen Daten („Playlist-Aufrufe seit 20.10.2026") statt „letzte N Tage"
+  — eindeutig für jedes Video, auch wenn erst 1–2 Tage Historie da sind, und
+  ohne Singular/Plural-Stolperstein. `/referers` liefert dazu `period_from`.
+
 ## [4.5.1] — 2026-10-21
 
 ### Changed

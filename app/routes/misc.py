@@ -394,14 +394,17 @@ def get_referers():
     if vd:
         earliest = min(r["day"] for r in vd)
         period_days = min((datetime.now(UTC).date() - earliest).days + 1, REFERER_DAYS)
+        period_from = earliest.isoformat()
     else:
         period_days = REFERER_DAYS
+        period_from = None
     response = {
         "referers": per_video,
         "top_domains": [{"domain": d, "hits": h} for d, h in top_domains],
         "views": dict(views),
         "trend": trend,
         "period_days": period_days,
+        "period_from": period_from,
     }
     _referer_cache["data"] = response
     _referer_cache["ts"] = now
