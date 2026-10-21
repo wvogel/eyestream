@@ -1698,3 +1698,10 @@ html[data-theme="dark"] .video-preview {
     justify-content: flex-start;
   }
 }
+
+/* Build-Stand-Karte in den Settings (App-/Worker-Version) */
+.build-info { display: grid; gap: 4px; margin: 0 0 4px; }
+.build-info > div { display: flex; gap: 8px; align-items: baseline; }
+.build-info dt { color: var(--muted, #666); min-width: 90px; }
+.build-info dd { margin: 0; }
+.build-warn { color: var(--critical, #c0392b); font-weight: 600; margin: 8px 0 0; }

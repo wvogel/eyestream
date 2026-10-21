@@ -25,6 +25,10 @@ UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/data/uploads")
 HLS_DIR = os.getenv("HLS_DIR", "/data/hls")
 LADDER_CFG = os.getenv("LADDER_CFG", "/config/ladder.yml")
 PUBLIC_BASE = os.getenv("PUBLIC_BASE", "https://localhost")
+# Beim Image-Build eingebackener git-SHA + Build-Zeit (siehe worker/Dockerfile,
+# compose build-args). Der Worker meldet sie per heartbeat für den Build-Abgleich.
+WORKER_GIT_SHA = os.getenv("GIT_SHA", "unknown")
+WORKER_BUILD_TIME = os.getenv("BUILD_TIME", "")
 
 MAX_PARALLEL_JOBS = int(os.getenv("MAX_PARALLEL_JOBS", "1"))
 PROGRESS_POLL_SECONDS = 2
@@ -152,6 +156,8 @@ def ensure_schema(conn):
     conn.execute(
         "INSERT INTO worker_heartbeat (id, last_seen, status) VALUES (1, now(), 'idle') ON CONFLICT DO NOTHING"
     )
+    conn.execute("ALTER TABLE worker_heartbeat ADD COLUMN IF NOT EXISTS version TEXT")
+    conn.execute("ALTER TABLE worker_heartbeat ADD COLUMN IF NOT EXISTS build_time TEXT")
     # Migrate: add cpu_percent column if missing
     col = conn.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name='worker_heartbeat' AND column_name='cpu_percent'"
@@ -717,6 +723,15 @@ def main():
 
     reset_encoding_jobs(pool)
     cleanup_tmp_dirs()
+
+    # Eigenen Build-Stand melden (einmalig beim Start; die periodischen
+    # Heartbeats lassen version/build_time unberührt).
+    with pool.connection() as c:
+        c.execute(
+            "UPDATE worker_heartbeat SET version=%s, build_time=%s WHERE id=1",
+            (WORKER_GIT_SHA, WORKER_BUILD_TIME),
+        )
+    logger.info("Worker build: %s (%s)", WORKER_GIT_SHA, WORKER_BUILD_TIME or "n/a")
 
     with open(LADDER_CFG, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)

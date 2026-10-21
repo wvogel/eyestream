@@ -23,7 +23,11 @@ logger = logging.getLogger(__name__)
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/data/uploads")
 HLS_DIR = os.getenv("HLS_DIR", "/data/hls")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-APP_VERSION = "Version 4.6.11"
+APP_VERSION = "Version 4.6.12"
+# Beim Image-Build eingebackener git-SHA + Build-Zeit (siehe Dockerfile/compose).
+# Dient dem Drift-Abgleich App <-> Worker in den Settings.
+APP_GIT_SHA = os.getenv("GIT_SHA", "unknown")
+APP_BUILD_TIME = os.getenv("BUILD_TIME", "")
 NPM_LOG_DIR = os.getenv("NPM_LOG_DIR", "/data/npm-logs")
 NPM_SITE_ID = os.getenv("NPM_SITE_ID", "")
 
@@ -351,19 +355,33 @@ def _resolve_hls_path(vid: int, filename: str) -> str | None:
 def _get_worker_health():
     try:
         with db.pool.connection() as c:
-            row = c.execute("SELECT last_seen, status, cpu_percent FROM worker_heartbeat WHERE id=1").fetchone()
+            row = c.execute("SELECT last_seen, status, cpu_percent, version, build_time FROM worker_heartbeat WHERE id=1").fetchone()
         if not row or not row["last_seen"]:
-            return {"status": "unknown", "last_seen": None}
+            return {"status": "unknown", "last_seen": None,
+                    "version": row.get("version") if row else None,
+                    "app_version": APP_GIT_SHA}
         from datetime import UTC
         age = (datetime.now(UTC) - row["last_seen"]).total_seconds()
+        worker_ver = row.get("version")
         return {
             "status": "ok" if age < 30 else "stale",
             "worker_status": row["status"],
             "last_seen_seconds_ago": int(age),
             "cpu_percent": row.get("cpu_percent"),
+            "version": worker_ver,
+            "build_time": row.get("build_time"),
+            "app_version": APP_GIT_SHA,
+            # Der Worker läuft auf einem anderen Build als die App (z. B. weil
+            # der Worker unter WORKER_BUILD_ONCE nicht neu gebaut wurde).
+            "build_mismatch": bool(
+                worker_ver and worker_ver != "unknown"
+                and APP_GIT_SHA != "unknown"
+                and worker_ver != APP_GIT_SHA
+            ),
         }
     except Exception:
-        return {"status": "unknown", "last_seen": None}
+        return {"status": "unknown", "last_seen": None, "version": None,
+                "app_version": APP_GIT_SHA}
 
 
 def _count_orphaned_uploads():

@@ -93,6 +93,7 @@ def settings_page(request: Request):
             "email": get_email(request),
             "categories": categories,
             "referer_ignores": referer_ignores,
+            "worker": _get_worker_health(),
         },
     )
 

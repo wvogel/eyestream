@@ -10,6 +10,11 @@ cd "$DEPLOY_PATH"
 git fetch origin main
 git reset --hard origin/main
 
+# Build-Stand für die Images (wird per compose-build-arg eingebacken und von
+# App/Worker in den Settings angezeigt — Drift-Abgleich).
+export GIT_SHA="$(git rev-parse --short HEAD)"
+export BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
 # WORKER_BUILD_ONCE aus der .env lesen — OHNE die .env als Shell-Skript zu
 # sourcen (sie darf Werte mit Leerzeichen enthalten, z. B. BRAND_NAME=Smile Eyes).
 worker_build_once="false"

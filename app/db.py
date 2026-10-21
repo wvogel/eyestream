@@ -120,6 +120,8 @@ def ensure_schema(conn):
         )
         """
     )
+    conn.execute("ALTER TABLE worker_heartbeat ADD COLUMN IF NOT EXISTS version TEXT")
+    conn.execute("ALTER TABLE worker_heartbeat ADD COLUMN IF NOT EXISTS build_time TEXT")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS view_daily (

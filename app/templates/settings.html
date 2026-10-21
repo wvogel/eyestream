@@ -7,6 +7,21 @@
 </div>
 
 <div class="card settings-card">
+  <h2 class="settings-section-title">{{ t('settings.build_info') }}</h2>
+  <p class="settings-section-desc">{{ t('settings.build_info_desc') }}</p>
+  <dl class="build-info">
+    <div><dt>{{ t('settings.app_build') }}</dt><dd><code>{{ worker.app_version or '—' }}</code></dd></div>
+    <div>
+      <dt>{{ t('settings.worker_build') }}</dt>
+      <dd><code>{{ worker.version or t('settings.worker_unknown') }}</code>{% if worker.build_time %} · {{ worker.build_time }}{% endif %}</dd>
+    </div>
+  </dl>
+  {% if worker.build_mismatch %}
+  <p class="build-warn">⚠ {{ t('settings.build_mismatch_warn') }}</p>
+  {% endif %}
+</div>
+
+<div class="card settings-card">
   <h2 class="settings-section-title">{{ t('settings.categories') }}</h2>
   <p class="settings-section-desc">{{ t('settings.categories_desc') }}</p>
 

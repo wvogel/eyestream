@@ -33,6 +33,9 @@ services:
   app:
     build:
       context: ./app
+      args:
+        GIT_SHA: "${GIT_SHA:-unknown}"
+        BUILD_TIME: "${BUILD_TIME:-}"
     container_name: eyestream-app
     env_file:
       - path: .env
@@ -78,7 +81,11 @@ services:
     # kompiliertem ffmpeg) wiederverwendet werden kann — siehe WORKER_BUILD_ONCE
     # in .env.example / deploy.sh.
     image: eyestream-worker
-    build: ./worker
+    build:
+      context: ./worker
+      args:
+        GIT_SHA: "${GIT_SHA:-unknown}"
+        BUILD_TIME: "${BUILD_TIME:-}"
     container_name: eyestream-worker
     environment:
       TZ: "${TZ:-Europe/Berlin}"

@@ -150,6 +150,12 @@
   "warning.orphaned_one": "\u26a0 {count} orphaned upload file found (no DB entry)",
   "warning.orphaned_other": "\u26a0 {count} orphaned upload files found (no DB entry)",
 
+  "settings.build_info": "Build status",
+  "settings.build_info_desc": "Shows which build the app and worker are running. If the worker differs, its image (ffmpeg) was not rebuilt since the last deploy.",
+  "settings.app_build": "App",
+  "settings.worker_build": "Worker",
+  "settings.worker_unknown": "unknown",
+  "settings.build_mismatch_warn": "The worker is running an older build than the app. If the worker code changed, rebuild it (docker compose build worker).",
   "settings.categories": "Categories",
   "settings.categories_desc": "Categories are assigned during upload and can be used as filters in the overview.",
   "settings.referer_exclusions": "Referer Exclusions",

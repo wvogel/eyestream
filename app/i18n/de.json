@@ -150,6 +150,12 @@
   "warning.orphaned_one": "\u26a0 {count} verwaiste Upload-Datei gefunden (kein DB-Eintrag)",
   "warning.orphaned_other": "\u26a0 {count} verwaiste Upload-Dateien gefunden (kein DB-Eintrag)",
 
+  "settings.build_info": "Build-Stand",
+  "settings.build_info_desc": "Zeigt, aus welchem Stand App und Worker gebaut wurden. Weicht der Worker ab, lief der Worker-Build (ffmpeg) seit dem letzten Deploy nicht neu.",
+  "settings.app_build": "App",
+  "settings.worker_build": "Worker",
+  "settings.worker_unknown": "unbekannt",
+  "settings.build_mismatch_warn": "Der Worker läuft auf einem älteren Build als die App. Falls sich der Worker-Code geändert hat, neu bauen (docker compose build worker).",
   "settings.categories": "Bereiche",
   "settings.categories_desc": "Bereiche werden beim Upload zugewiesen und k\u00f6nnen in der \u00dcbersicht als Filter verwendet werden.",
   "settings.referer_exclusions": "Referer-Ausschl\u00fcsse",

@@ -5,6 +5,17 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.12] — 2026-10-21
+
+### Added
+- Build-Stand-Anzeige in den Settings: App und Worker backen beim Image-Build
+  ihren git-SHA + Build-Zeit ein (compose build-args, von `deploy.sh` gesetzt).
+  Der Worker meldet seinen Stand per `worker_heartbeat` in die DB; die
+  Settings-Seite zeigt beide und warnt, wenn der Worker auf einem älteren Build
+  läuft als die App (typisch, wenn er unter `WORKER_BUILD_ONCE` nicht neu
+  gebaut wurde). Bewusst nur Anzeige/Warnung — kein Rebuild-Knopf (die App
+  bekäme sonst Docker-Socket-Zugriff). `/worker/status` liefert die Felder mit.
+
 ## [4.6.11] — 2026-10-21
 
 ### Fixed
