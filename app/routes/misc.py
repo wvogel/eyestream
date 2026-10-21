@@ -229,7 +229,7 @@ def search_suggest(q: str = Query("")):
 # ---------------------------------------------------------------------
 
 _RE_DATE = re.compile(r'\[(\d{2}/\w{3}/\d{4}):')
-_RE_VID = re.compile(r'"/(\d+)/master\.m3u8|"/embed/(\d+)')
+_RE_VID = re.compile(r'"/(\d+)/master\.m3u8')
 _RE_REF = re.compile(r'"([^"]*)"$')
 _MONTHS = {"Jan": "01", "Feb": "02", "Mar": "03", "Apr": "04", "May": "05", "Jun": "06",
            "Jul": "07", "Aug": "08", "Sep": "09", "Oct": "10", "Nov": "11", "Dec": "12"}
@@ -290,7 +290,7 @@ def _collect_rollup():
         day_ref: dict = defaultdict(int)
         if recent:
             try:
-                cmd = ["zgrep", "-h", "-e", "master.m3u8", "-e", "/embed/"] + recent
+                cmd = ["zgrep", "-h", "-e", "master.m3u8"] + recent
                 res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
                 for line in res.stdout.splitlines():
                     dm = _RE_DATE.search(line)
@@ -303,7 +303,7 @@ def _collect_rollup():
                     vm = _RE_VID.search(line)
                     if not vm:
                         continue
-                    vid = int(vm.group(1) or vm.group(2))
+                    vid = int(vm.group(1))
                     day_hits[(log_date, vid)] += 1
                     rm = _RE_REF.search(line.rstrip())
                     if not rm:

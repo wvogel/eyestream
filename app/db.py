@@ -144,6 +144,24 @@ def ensure_schema(conn):
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS app_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT
+        )
+        """
+    )
+    # Einmaliger Reset des View-Rollups nach der Zählungs-Änderung
+    # (nur noch master.m3u8). Die alten Zahlen enthielten die Embed-
+    # Doppelzählung; danach baut der Collector sie frisch aus den Logs auf.
+    _rev = conn.execute("SELECT value FROM app_meta WHERE key='views_rollup_rev'").fetchone()
+    if not _rev or _rev["value"] != "2":
+        conn.execute("TRUNCATE view_daily, view_referer, view_collected")
+        conn.execute(
+            "INSERT INTO app_meta (key, value) VALUES ('views_rollup_rev', '2') "
+            "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+        )
 
     # Seed default ignore patterns
     from helpers import REFERER_IGNORE_SEEDS
