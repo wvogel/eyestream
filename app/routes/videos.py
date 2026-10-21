@@ -103,8 +103,8 @@ def index(
         d["streams"] = parse_streams(d.get("streams_json"))
         d["renditions"] = parse_master_playlist(d["id"])
         for r in d["renditions"]:
-            q = r["playlist"][:-5] if r.get("playlist", "").endswith(".m3u8") else None
-            r["size_label"] = human_size(rendition_size_bytes(d["id"], q)) if q else None
+            rname = r["playlist"][:-5] if r.get("playlist", "").endswith(".m3u8") else None
+            r["size_label"] = human_size(rendition_size_bytes(d["id"], rname)) if rname else None
         orig_path = os.path.join(UPLOAD_DIR, d["stored_name"]) if d.get("stored_name") else None
         d["download_original_size"] = (
             human_size(os.path.getsize(orig_path))

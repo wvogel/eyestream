@@ -5,6 +5,16 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.3.2] — 2026-10-21
+
+### Fixed
+- Suchfeld zeigte nach dem Laden fälschlich einen Rendition-Namen (z. B.
+  „360p") statt leer bzw. des Suchbegriffs. Ursache: In der Video-Liste
+  überschrieb die Renditions-Schleife die Such-Variable `q` mit dem
+  Rendition-Namen (`q = r["playlist"][:-5]`). Dadurch landete der letzte
+  Rendition-Name im Suchfeld (`"q": q`) und im Treffer-Highlighting. Die
+  Schleifen-Variable heißt jetzt `rname`, `q` bleibt der echte Suchbegriff.
+
 ## [4.3.1] — 2026-10-21
 
 ### Removed
