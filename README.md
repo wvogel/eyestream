@@ -75,7 +75,7 @@ Adjust the network name in `docker-compose.yml` if you use a different one.
 - Total duration, average encoding factor
 - Disk usage pie chart (uploads, HLS, system, free)
 - Category breakdown (interactive sorting, persistent)
-- Trend graph: playlist requests over last 4 days (requires Nginx Proxy Manager logs)
+- Trend graph: playlist requests over last 30 days (requires Nginx Proxy Manager logs)
 - Top referer sites with hit counts (requires Nginx Proxy Manager logs)
 - Worker status with live CPU% (5s polling)
 - Disk space warning (>90%), orphaned upload detection
@@ -91,7 +91,7 @@ Adjust the network name in `docker-compose.yml` if you use a different one.
 ### UI/UX
 - Dark/Light/Auto theme toggle
 - German + English (switchable in header)
-- Fire-themed design with flame gradient headings and animated overlays
+- Smile Eyes color palette (light & dark) with an orange fire-gradient wordmark and accents
 - CPU flame overlay during encoding
 - Responsive layout, sticky header
 - Custom HTML dropdowns (no native select elements)
@@ -163,7 +163,7 @@ nginx-public/
 config/
   ladder.yml           # Encoding profiles (renditions, bitrates)
 
-tests/                 # Unit + integration tests (55+)
+tests/                 # Unit + integration tests (~135)
 docs/                  # Documentation + architecture diagram
 ```
 

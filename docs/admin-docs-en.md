@@ -1,4 +1,4 @@
-# Eyestream — IT Documentation (v4.4)
+# Eyestream — IT Documentation (v4.6)
 
 ## Repository
 
@@ -79,7 +79,7 @@ deploy.sh              Deploy script (triggered via webhook)
 - Search across titles, notes and category names (with suggestions)
 - Filter by category (custom dropdown)
 - Configurable items per page (10/20/50/100/All, persistent)
-- Poster with badges: Ready, duration, views (4 days), referer sites
+- Poster with badges: Ready, duration, views (30 days), referer sites
 - Hover preview: 6 thumbnails rotate (320px)
 - Inline editing: title (double-click or pencil), note (contenteditable with search-hit highlighting)
 - Category assignment via custom dropdown (flame styling)
@@ -200,7 +200,7 @@ docker compose up -d
 - **ffmpeg build:** the worker image compiles ffmpeg from source (one-time compile, ~5 min). Thanks to the layer cache only when `worker/Dockerfile` changes — regular deploys are fast.
 - **`WORKER_BUILD_ONCE=true`** (`.env`): if the `eyestream-worker` image already exists, it is reused instead of rebuilt. Force a rebuild: `docker image rm eyestream-worker`.
 
-Versioning: fixed version number in `app/helpers.py` (`APP_VERSION`), currently `Version 4.4.0`.
+Versioning: fixed version number in `app/helpers.py` (`APP_VERSION`), currently `Version 4.6.3`.
 
 ## Environment Variables
 
@@ -277,7 +277,7 @@ Response:
 ```json
 {
   "status": "ok",
-  "version": "Version 4.4.0",
+  "version": "Version 4.6.3",
   "checks": {
     "database": {"status": "ok"},
     "worker": {"status": "ok", "worker_status": "idle", "last_seen_seconds_ago": 3, "cpu_percent": 12},
@@ -312,6 +312,7 @@ pytest tests/ -v
 
 Full history: [`CHANGELOG.md`](../CHANGELOG.md) in the repo. Highlights:
 
+- **v4.6** — views count only `master.m3u8` (no embed double-count); hover popup with a daily graph above 100 views; HTML `no-cache` + content-hashed assets `immutable`; HLS playlists `no-cache`, segments short-cached
 - **v4.5** — view analytics over **30 days** from a persistent DB rollup (background collector ≥1×/h, current day ≤10 min on access)
 - **v4.4** — UI aligned to the **Smile Eyes design** (colors: paper/sand/sage/navy, dark tokens, yellow header hover); the orange-red fire effect and orange highlights are kept
 - **v4.3** — worker builds ffmpeg with **libfdk_aac** (xHE-AAC/USAC decoded reliably); **single-pass encoding** (decode once, `split` filter) + preset `fast`; login splash removed; optional `WORKER_BUILD_ONCE`; deploy with layer cache

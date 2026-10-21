@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/data/uploads")
 HLS_DIR = os.getenv("HLS_DIR", "/data/hls")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-APP_VERSION = "Version 4.6.3"
+APP_VERSION = "Version 4.6.4"
 NPM_LOG_DIR = os.getenv("NPM_LOG_DIR", "/data/npm-logs")
 NPM_SITE_ID = os.getenv("NPM_SITE_ID", "")
 
@@ -129,6 +129,8 @@ def parse_master_playlist(vid_id: int) -> list:
                     k, v = part.split("=", 1)
                     data[k] = v.strip('"')
 
+            if i + 1 >= len(lines):
+                continue
             playlist = lines[i + 1].strip()
 
             renditions.append({

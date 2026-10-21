@@ -6,6 +6,8 @@
   "header.activity_title": "Activity log",
   "header.settings_title": "Settings",
   "header.theme_toggle_title": "Toggle theme",
+  "header.lang_toggle_title": "Switch language",
+  "title.hls_help": "What is HLS?",
 
   "page.videos": "Videos",
   "page.upload": "Upload video",

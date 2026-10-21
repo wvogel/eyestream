@@ -1,4 +1,4 @@
-# Eyestream — IT-Dokumentation (v4.4)
+# Eyestream — IT-Dokumentation (v4.6)
 
 ## Repository
 
@@ -79,7 +79,7 @@ deploy.sh              Deploy-Skript (per Webhook getriggert)
 - Suche über Titel, Notizen und Bereichsnamen (mit Vorschlägen)
 - Filter nach Bereich (Custom-Dropdown)
 - Konfigurierbare Einträge pro Seite (10/20/50/100/Alle, persistent)
-- Poster mit Badges: Ready, Dauer, Aufrufe (4 Tage), Referer-Sites
+- Poster mit Badges: Ready, Dauer, Aufrufe (30 Tage), Referer-Sites
 - Hover-Preview: 6 Thumbnails rotieren (320px)
 - Inline-Editing: Titel (Doppelklick oder Stift), Notiz (contenteditable mit Suchtreffer-Highlighting)
 - Bereichszuweisung per Custom-Dropdown (Feuer-Optik)
@@ -200,7 +200,7 @@ docker compose up -d
 - **ffmpeg-Build:** Das Worker-Image kompiliert ffmpeg aus Quellen (einmaliges Kompilieren, ~5 min). Dank Layer-Cache nur, wenn sich `worker/Dockerfile` ändert — normale Deploys sind schnell.
 - **`WORKER_BUILD_ONCE=true`** (`.env`): existiert das Image `eyestream-worker` schon, wird es wiederverwendet statt neu gebaut. Neubau erzwingen: `docker image rm eyestream-worker`.
 
-Versionierung: feste Versionsnummer in `app/helpers.py` (`APP_VERSION`), aktuell `Version 4.4.0`.
+Versionierung: feste Versionsnummer in `app/helpers.py` (`APP_VERSION`), aktuell `Version 4.6.3`.
 
 ## Umgebungsvariablen
 
@@ -277,7 +277,7 @@ Antwort:
 ```json
 {
   "status": "ok",
-  "version": "Version 4.4.0",
+  "version": "Version 4.6.3",
   "checks": {
     "database": {"status": "ok"},
     "worker": {"status": "ok", "worker_status": "idle", "last_seen_seconds_ago": 3, "cpu_percent": 12},
@@ -312,6 +312,7 @@ pytest tests/ -v
 
 Vollständige Historie: [`CHANGELOG.md`](../CHANGELOG.md) im Repo. Highlights:
 
+- **v4.6** — Aufrufe zählen nur noch `master.m3u8` (keine Embed-Doppelzählung); Hover-Popup mit Tagesverlauf-Graph ab 100 Aufrufen; HTML `no-cache` + content-gehashte Assets `immutable`; HLS-Playlists `no-cache`, Segmente kurz gecacht
 - **v4.5** — Aufruf-Statistik über **30 Tage** aus einem persistenten DB-Rollup (Hintergrund-Sammler ≥1×/Std., bei Zugriff heutiger Tag ≤10 min)
 - **v4.4** — UI an das **Smile Eyes Design** angeglichen (Farben: Paper/Sand/Sage/Navy, Dark-Tokens, Header-Hover Gelb); der Orange-Rot-Feuereffekt und die Orange-Highlights bleiben
 - **v4.3** — Worker baut ffmpeg mit **libfdk_aac** (xHE-AAC/USAC zuverlässig dekodiert); **Single-Pass-Encoding** (Quelle einmal dekodieren, `split`-Filter) + Preset `fast`; Login-Splash entfernt; optionales `WORKER_BUILD_ONCE`; Deploy mit Layer-Cache

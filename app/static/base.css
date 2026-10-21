@@ -697,8 +697,6 @@ footer {
   user-select: none;
 }
 
-.footer-version {}
-
 html[data-theme="dark"] .footer-inner,
 html[data-theme="dark"] .footer-inner a {
   color: rgba(212, 228, 240, 0.38);

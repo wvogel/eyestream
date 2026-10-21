@@ -127,6 +127,9 @@ def ensure_schema(conn):
         )
         """
     )
+    # Der Worker schreibt cpu_percent in videos — Spalte idempotent sicherstellen,
+    # falls die App-Version der Tabelle (mit mehr Spalten) noch nicht lief.
+    conn.execute("ALTER TABLE videos ADD COLUMN IF NOT EXISTS cpu_percent INTEGER")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS worker_heartbeat (

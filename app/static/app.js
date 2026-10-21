@@ -277,6 +277,8 @@ function closeUrlHelp() {
 function copyToClipboard(text, message) {
   navigator.clipboard.writeText(text).then(function () {
     showToast(message || T("toast.copied"), "info");
+  }).catch(function () {
+    showToast(T("toast.error"), "error");
   });
 }
 

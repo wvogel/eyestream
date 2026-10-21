@@ -1398,7 +1398,7 @@ html[data-theme="dark"] .search-suggest-type {
 }
 
 .video-search-input::placeholder {
-  color: var(--muted);
+  color: var(--muted, #8a8a99);
 }
 
 .video-search-input:focus {

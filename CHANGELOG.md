@@ -5,6 +5,21 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.4] — 2026-10-21
+
+### Fixed
+- Diverse risikofreie Audit-Korrekturen: kaputte Anführungszeichen in der
+  Empty-State-Karte (`index.html`), wirkungsloser Jinja-Escape bei Notizen
+  (`{{ (v.note or '') | e }}`), `parse_master_playlist` IndexError-Guard,
+  `copyToClipboard` ohne Fehler-Handler, Placeholder-Farbe mit Fallback,
+  falscher Tooltip-Key am Sprach-Umschalter, hartcodiertes „Was ist HLS?"
+  jetzt über i18n. Worker-/App-Schema gleichen `videos`-Spalten
+  (`category_id`/`cpu_percent`/`disabled`) idempotent an (Fresh-DB-Race).
+
+### Changed
+- Doku (README, admin-docs DE/EN) auf Stand 4.6 gebracht (Zeitraum 30 statt
+  4 Tage, Smile-Eyes-Design statt „Fire-themed", Version, Changelog-Highlights).
+
 ## [4.6.3] — 2026-10-21
 
 ### Changed
