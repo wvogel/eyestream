@@ -5,6 +5,8 @@ No DB, no subprocess, no NPM logs required — the parser is pure.
 """
 import sys
 import os
+import time
+import threading
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 
@@ -121,3 +123,60 @@ def test_re_vid_does_not_match_segment():
 def test_re_date_extracts_bracketed_date():
     m = misc._RE_DATE.search("[21/Oct/2026:14:33:21 +0200]")
     assert m and m.group(1) == "21/Oct/2026"
+
+
+# ------------------------------------------------------------------
+# _trigger_rollup_async — never blocks the request, debounced
+# ------------------------------------------------------------------
+
+def _restore_rollup():
+    misc._rollup["ts"] = 0.0
+    misc._rollup["started"] = 0.0
+
+
+def test_trigger_async_runs_in_background_when_stale(monkeypatch):
+    ran = threading.Event()
+    monkeypatch.setattr(misc, "_collect_rollup", lambda: ran.set())
+    misc._rollup["ts"] = 0.0        # stale -> must trigger
+    misc._rollup["started"] = 0.0
+    try:
+        misc._trigger_rollup_async()
+        assert ran.wait(timeout=2), "collect should run in a background thread"
+    finally:
+        _restore_rollup()
+
+
+def test_trigger_async_skips_when_fresh(monkeypatch):
+    calls = []
+    monkeypatch.setattr(misc, "_collect_rollup", lambda: calls.append(1))
+    misc._rollup["ts"] = time.time()   # just collected -> nothing to do
+    misc._rollup["started"] = 0.0
+    try:
+        misc._trigger_rollup_async()
+        time.sleep(0.1)
+        assert calls == []
+    finally:
+        _restore_rollup()
+
+
+def test_trigger_async_debounces_rapid_calls(monkeypatch):
+    calls = []
+    started = threading.Event()
+
+    def slow_collect():
+        calls.append(1)
+        started.set()
+        time.sleep(0.3)
+
+    monkeypatch.setattr(misc, "_collect_rollup", slow_collect)
+    misc._rollup["ts"] = 0.0
+    misc._rollup["started"] = 0.0
+    try:
+        misc._trigger_rollup_async()      # first: spawns a thread
+        assert started.wait(timeout=2)
+        misc._trigger_rollup_async()      # second, immediate: debounced
+        misc._trigger_rollup_async()
+        time.sleep(0.4)
+        assert calls == [1], "rapid re-triggers must not spawn extra collects"
+    finally:
+        _restore_rollup()

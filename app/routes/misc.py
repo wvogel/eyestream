@@ -26,7 +26,7 @@ _referer_cache: dict = {"data": None, "ts": 0}
 REFERER_IGNORE_DOMAINS = set([s.strip() for s in REFERER_IGNORE_SEEDS.split(",") if s.strip()] + ["localhost", "127.0.0.1", "-", ""])
 
 REFERER_DAYS = 30
-_rollup: dict = {"ts": 0.0, "lock": threading.Lock()}
+_rollup: dict = {"ts": 0.0, "started": 0.0, "lock": threading.Lock()}
 
 
 def _get_templates(request: Request):
@@ -365,6 +365,25 @@ def _collect_rollup():
         lock.release()
 
 
+def _trigger_rollup_async():
+    """Rollup bei Zugriff im Hintergrund anstoßen, ohne den Request zu
+    blockieren. Der zgrep-Scan in _collect_rollup kann bis zu 120s dauern —
+    den dürfen wir niemals im Request-Thread laufen lassen.
+
+    Läuft der heutige Tag noch keine 10 min alt, passiert nichts. Sonst wird
+    ein Daemon-Thread gestartet; ein Debounce verhindert, dass pro Request ein
+    neuer Thread entsteht, und der nicht-blockierende Lock in _collect_rollup
+    fängt etwaige Doppelläufe sowieso ab.
+    """
+    now = time.time()
+    if now - _rollup["ts"] <= 600:
+        return
+    if now - _rollup["started"] < 120:
+        return
+    _rollup["started"] = now
+    threading.Thread(target=_collect_rollup, name="view-rollup-ondemand", daemon=True).start()
+
+
 @router.get("/referers")
 def get_referers():
     if not NPM_SITE_ID:
@@ -374,9 +393,11 @@ def get_referers():
     if _referer_cache["data"] is not None and now - _referer_cache["ts"] < 600:
         return _referer_cache["data"]
 
-    # Bei Zugriff den heutigen Tag auf <=10 min aktualisieren.
-    if now - _rollup["ts"] > 600:
-        _collect_rollup()
+    # Bei Zugriff den heutigen Tag auffrischen — aber im Hintergrund, damit der
+    # Request nie auf dem zgrep-Scan (bis 120s) hängt. Die (ggf. um einen Zyklus
+    # veralteten) DB-Zahlen gehen sofort raus; die Auffrischung erscheint beim
+    # nächsten Poll.
+    _trigger_rollup_async()
 
     cutoff = datetime.now(UTC).date() - timedelta(days=REFERER_DAYS - 1)
     with db.pool.connection() as c:

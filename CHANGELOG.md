@@ -5,6 +5,19 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.7] — 2026-10-21
+
+### Changed
+- `/referers` stößt den Rollup bei Zugriff nur noch **im Hintergrund** an
+  (`_trigger_rollup_async`), statt den bis zu 120s langen zgrep-Scan synchron
+  im Request laufen zu lassen. Die DB-Zahlen gehen sofort raus, die
+  Auffrischung erscheint beim nächsten Poll. Ein Debounce verhindert, dass pro
+  Request ein Thread entsteht; der nicht-blockierende Lock fängt Doppelläufe ab.
+
+### Added
+- Tests für `_trigger_rollup_async` (Hintergrundlauf bei veralteten Daten,
+  Skip bei frischen Daten, Debounce bei schnellen Mehrfachzugriffen).
+
 ## [4.6.6] — 2026-10-21
 
 ### Changed
