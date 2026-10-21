@@ -6,9 +6,7 @@
 
 ## Login
 
-Open the admin URL and sign in with your account.
-
-> **Screenshot suggestion:** Login splash screen with logo and flame animation.
+Open the admin URL and sign in with your account. Authentication is handled automatically via your organization's SSO (e.g. Microsoft Entra ID).
 
 ## Uploading Videos
 

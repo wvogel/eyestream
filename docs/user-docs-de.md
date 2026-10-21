@@ -6,9 +6,7 @@
 
 ## Anmeldung
 
-Öffne die Admin-URL und melde dich mit deinem Konto an.
-
-> **Screenshot-Vorschlag:** Login-Splash-Screen mit Logo und Flammen-Animation.
+Öffne die Admin-URL und melde dich mit deinem Konto an. Die Anmeldung erfolgt automatisch über das SSO deiner Organisation (z. B. Microsoft Entra ID).
 
 ## Videos hochladen
 

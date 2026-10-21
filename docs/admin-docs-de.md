@@ -1,4 +1,4 @@
-# Eyestream — IT-Dokumentation (v4.0)
+# Eyestream — IT-Dokumentation (v4.3)
 
 ## Repository
 
@@ -9,7 +9,7 @@
 
 Videos werden über **video-admin.example.com** hochgeladen, in einem zentralen Storage abgelegt und zum Encoding gequeued. Ein separater Worker encodiert asynchron in mehrere HLS-Qualitätsstufen. Die Auslieferung erfolgt statisch über **video.example.com**.
 
-Status, Metadaten und Konfiguration liegen in PostgreSQL. Die Admin-Oberfläche ist per Entra-ID SSO abgesichert. Encoding und Web-UI sind entkoppelt.
+Status, Metadaten und Konfiguration liegen in PostgreSQL. Die Admin-Oberfläche ist per Entra-ID SSO abgesichert. Encoding und Web-UI sind entkoppelt — der öffentliche Nginx läuft unabhängig weiter.
 
 ![Architektur-Diagramm](architecture-de.svg)
 
@@ -18,10 +18,11 @@ Status, Metadaten und Konfiguration liegen in PostgreSQL. Die Admin-Oberfläche 
 | Service | Container | Funktion |
 |---------|-----------|----------|
 | `app` | FastAPI | Admin-UI, API, SSE-Fortschritt |
-| `worker` | ffmpeg/ffprobe | Encoding-Pipeline, Preview-Thumbnails, Heartbeat |
+| `worker` | ffmpeg (selbst gebaut, libfdk_aac) | Encoding-Pipeline, Preview-Thumbnails, Heartbeat |
 | `public` | Nginx | HLS-Auslieferung, Embed-Player, oEmbed |
 | `postgres` | PostgreSQL 18 | Datenbank |
-| `oauth2-eyestream` | OAuth2-Proxy | Entra-ID SSO |
+| `valkey` | Valkey 9 | Session-Store für OAuth2-Proxy |
+| `oauth2-proxy` | OAuth2-Proxy | Entra-ID SSO |
 
 ## Zugriffe
 
@@ -36,11 +37,7 @@ Ohne Auth. Liefert HLS-Streams, Poster, Preview-Thumbnails, Embed-Player und oEm
 
 ### video-admin.example.com (Auth)
 
-Entra-ID SSO. Freigegebene Gruppen:
-
-| ID | Gruppe |
-|----|--------|
-Konfigurierbar via `OAUTH2_PROXY_ALLOWED_GROUPS` in `oauth2-proxy.env`.
+Entra-ID SSO. Freigegebene Gruppen konfigurierbar via `OAUTH2_PROXY_ALLOWED_GROUPS` in `oauth2-proxy.env`.
 
 ## Modulstruktur
 
@@ -48,10 +45,10 @@ Konfigurierbar via `OAUTH2_PROXY_ALLOWED_GROUPS` in `oauth2-proxy.env`.
 app/
   main.py              Entrypoint, Lifespan, Middleware
   db.py                Schema, Migrationen, Connection Pool
-  helpers.py           Hilfsfunktionen, Konstanten
+  helpers.py           Hilfsfunktionen, Konstanten, APP_VERSION
   routes/
-    videos.py          Video-CRUD, SSE, Poster, Player-Proxy
-    settings.py        Einstellungen, Stats, Bereiche
+    videos.py          Video-CRUD, SSE, Poster, Player-Proxy, Download
+    settings.py        Einstellungen, Stats, Categories
     misc.py            Health, Activity, Suche, Referer
   templates/           Jinja2-Templates
   static/
@@ -61,11 +58,16 @@ app/
     app.js             Client-JS
 
 worker/
-  worker.py            Encoding, Previews (320px + 960px), Heartbeat
+  Dockerfile           ffmpeg aus Quellen (libfdk_aac, --enable-nonfree)
+  worker.py            Encoding (Single-Pass), Previews (320px + 960px), Heartbeat
 
 nginx-public/
   default.conf         Nginx-Config mit oEmbed
   embed.html           Embed-Player mit Hover-Previews
+
+config/ladder.yml      Encoding-Ladder (Renditions, Preset, Segmentlänge)
+docker-compose.yml     Service-Definitionen
+deploy.sh              Deploy-Skript (per Webhook getriggert)
 ```
 
 ## Admin-Oberfläche
@@ -74,14 +76,14 @@ nginx-public/
 
 > **Screenshot-Vorschlag:** Video-Übersicht im Dark Mode mit mehreren Video-Cards, Pagination und Suchleiste.
 
-- Suche über Titel, Notizen und Bereichsnamen (Autocomplete)
+- Suche über Titel, Notizen und Bereichsnamen (mit Vorschlägen)
 - Filter nach Bereich (Custom-Dropdown)
 - Konfigurierbare Einträge pro Seite (10/20/50/100/Alle, persistent)
 - Poster mit Badges: Ready, Dauer, Aufrufe (4 Tage), Referer-Sites
 - Hover-Preview: 6 Thumbnails rotieren (320px)
 - Inline-Editing: Titel (Doppelklick oder Stift), Notiz (contenteditable mit Suchtreffer-Highlighting)
 - Bereichszuweisung per Custom-Dropdown (Feuer-Optik)
-- Aktionen: Re-Encode, Deaktivieren/Aktivieren (Doppelbestätigung), Löschen (mit Titel-Anzeige)
+- Aktionen: Re-Encode, Deaktivieren/Aktivieren (Doppelbestätigung), Löschen (mit Titel-Anzeige), Download (Original + einzelne Qualitäten, mit Dateigröße)
 - Encoding-Fortschritt: SSE statt Polling, CPU-Flammen-Overlay auf dem Poster
 
 ### Video-Player
@@ -90,6 +92,15 @@ nginx-public/
 
 - HLS.js Adaptive Bitrate (1080p/720p/480p/360p)
 - Poster setzen: Video pausieren, Button klickt, ffmpeg extrahiert Frame aus Original (kein Canvas-Capture)
+
+### Download
+
+Admin-only, kein öffentlicher Zugriff:
+
+- **Original** — `GET /video/{id}/download/original` (verlustfreie Ausgangsdatei)
+- **Einzelne Qualität** — `GET /video/{id}/download/{quality}` (eigenständiges faststart-MP4, aus HLS remuxed)
+
+Die Übersicht zeigt je Option die Dateigröße; Downloads werden im Aktivitätslog erfasst.
 
 ### Upload (`/upload`)
 
@@ -105,31 +116,26 @@ nginx-public/
 
 > **Screenshot-Vorschlag:** Stats-Seite mit 4 Kacheln, Kuchendiagramm und Trend-Graph.
 
-4-Spalten-Grid:
-1. Videos (Anzahl + Status-Aufschlüsselung)
-2. Gesamtdauer
-3. Encoding-Faktor
-4. Worker-Status (CPU%, Live-Update alle 5s)
+4-Spalten-Grid: Videos (Anzahl + Status), Gesamtdauer, Encoding-Faktor, Worker-Status (CPU%, Live-Update alle 5s).
 
-Kuchendiagramm: Uploads/HLS/System/Frei
-Bereiche: Interaktiv sortierbar (Klick auf Namen = alphabetisch, Klick auf Bars = nach Anzahl/Skalierung), persistent in localStorage
-
-Trend-Graph: Playlist-Aufrufe der letzten 4 Tage (SVG-Liniendiagramm)
-Top-Referer: Domains mit Hit-Counts
-Warnungen: Disk >90%, verwaiste Upload-Dateien (aufklappbar)
+- Kuchendiagramm: Uploads/HLS/System/Frei
+- Bereiche: interaktiv sortierbar (Name = alphabetisch, Bars = nach Anzahl), persistent in localStorage
+- Trend-Graph: Playlist-Aufrufe der letzten 4 Tage (SVG-Liniendiagramm)
+- Top-Referer: Domains mit Hit-Counts
+- Warnungen: Disk >90%, verwaiste Upload-Dateien (aufklappbar)
 
 ### Einstellungen (`/settings`)
 
 > **Screenshot-Vorschlag:** Settings-Seite mit Bereichen und Referer-Ausschlüssen.
 
 - Bereiche: CRUD, klickbar zur gefilterten Übersicht
-- Referer-Ausschlüsse: Domain-Patterns (Teilübereinstimmung), Seeds konfigurierbar via `REFERER_IGNORE_SEEDS`
+- Referer-Ausschlüsse: Domain-Patterns (Teilübereinstimmung), Seeds via `REFERER_IGNORE_SEEDS`
 
 ### Aktivitätslog (`/activity`)
 
 > **Screenshot-Vorschlag:** Aktivitätslog mit farbigen Action-Badges.
 
-Protokolliert: Upload, Delete, Rename, Notiz, Bereich, Poster, Re-Encode, Deaktivieren/Aktivieren. Farbige Badges, paginiert, Auto-Cleanup nach 90 Tagen.
+Protokolliert: Upload, Delete, Rename, Notiz, Bereich, Poster, Re-Encode, Deaktivieren/Aktivieren, Download. Farbige Badges, paginiert, Auto-Cleanup nach 90 Tagen.
 
 ## Embed-Player
 
@@ -152,13 +158,17 @@ Deaktivierte Videos:
 
 ## Encoding
 
-CMAF/fMP4 HLS mit 4 Renditions (1080p/720p/480p/360p). Konfiguration in `config/ladder.yml`.
+CMAF/fMP4 HLS mit 4 Renditions (1080p/720p/480p/360p). Konfiguration in `config/ladder.yml` (Renditions, `preset`, Segmentlänge).
+
+**Single-Pass:** Die Quelle wird in **einem** ffmpeg-Lauf dekodiert und per `split`-Filter auf alle Renditions verteilt (statt vier getrennter Läufe). x264-Preset `fast`.
+
+**Audio (xHE-AAC):** Der Worker baut ffmpeg aus Quellen mit Fraunhofers **libfdk_aac** (`--enable-nonfree`), weil der native ffmpeg-Decoder bei manchen xHE-AAC/USAC-Tonspuren abstürzt. AAC-Spuren (inkl. xHE-AAC) werden per `-c:a libfdk_aac` dekodiert und als AAC-LC encodiert. Ein Pre-Flight prüft vor dem Encode die Dekodierbarkeit — nicht dekodierbare Tonspuren lassen den Job sauber mit klarer Meldung scheitern statt stummen/kaputten Ton zu liefern.
 
 Ablauf:
 1. Upload → `status='queued'`
 2. Worker pickt Job → Early-Poster in `final_dir`
-3. Encoding pro Rendition in `tmp_dir`, Fortschritt via DB → SSE
-4. Preview-Thumbnails (6x 320px + 6x 960px)
+3. Pre-Flight Audio-Check → Single-Pass-Encode in `tmp_dir`, Fortschritt via ffmpeg `-progress` → DB → SSE
+4. Preview-Thumbnails (6× 320px + 6× 960px)
 5. Atomarer Directory-Swap (rename, kein Downtime-Fenster)
 6. `status='ready'`
 
@@ -178,11 +188,19 @@ Worker-Heartbeat: Schreibt alle 5s Status + CPU% in `worker_heartbeat`-Tabelle.
 
 ## Deployment
 
-GitLab CI/CD auf `deploy.example.com`. Pipeline: `git pull → docker compose up -d --build`.
+GitLab-CI triggert bei Push auf `main` einen Webhook, der auf dem Host `deploy.sh` ausführt:
 
-Versionierung: `Version 3.0.{git-short-hash}`
+```bash
+git fetch origin main && git reset --hard origin/main
+docker compose down
+docker compose build        # mit Layer-Cache
+docker compose up -d
+```
 
-Selektive Updates bevorzugen (`docker compose up -d --build app worker`) statt komplettes `down` — public Nginx soll durchlaufen.
+- **ffmpeg-Build:** Das Worker-Image kompiliert ffmpeg aus Quellen (einmaliges Kompilieren, ~5 min). Dank Layer-Cache nur, wenn sich `worker/Dockerfile` ändert — normale Deploys sind schnell.
+- **`WORKER_BUILD_ONCE=true`** (`.env`): existiert das Image `eyestream-worker` schon, wird es wiederverwendet statt neu gebaut. Neubau erzwingen: `docker image rm eyestream-worker`.
+
+Versionierung: feste Versionsnummer in `app/helpers.py` (`APP_VERSION`), aktuell `Version 4.3.2`.
 
 ## Umgebungsvariablen
 
@@ -192,7 +210,9 @@ Selektive Updates bevorzugen (`docker compose up -d --build app worker`) statt k
 | `UPLOAD_DIR` | `/data/uploads` | Upload-Verzeichnis |
 | `HLS_DIR` | `/data/hls` | HLS-Ausgabe |
 | `NPM_LOG_DIR` | `/data/npm-logs` | NPM-Logs (readonly) |
-| `NPM_SITE_ID` | `42` | NPM Proxy-Host-ID |
+| `NPM_SITE_ID` | *(leer)* | NPM Proxy-Host-ID |
+| `REFERER_IGNORE_SEEDS` | `localhost` | Referer-Ausschlüsse (Domains/Muster) |
+| `WORKER_BUILD_ONCE` | `false` | Worker-Image nur einmal bauen, dann wiederverwenden |
 | `MAX_UPLOAD_BYTES` | `10737418240` | Max. Upload (10 GB) |
 
 ## Website-Integration
@@ -257,7 +277,7 @@ Antwort:
 ```json
 {
   "status": "ok",
-  "version": "Version 3.1.abc1234",
+  "version": "Version 4.3.2",
   "checks": {
     "database": {"status": "ok"},
     "worker": {"status": "ok", "worker_status": "idle", "last_seen_seconds_ago": 3, "cpu_percent": 12},
@@ -281,71 +301,19 @@ pip install -r tests/requirements-test.txt
 pytest tests/ -v
 ```
 
-55+ Tests:
+~130 Tests:
 - **Helper-Unit-Tests** (`test_main_helpers.py`): format_duration, parse_streams, highlight, validate_upload, copy_with_size_limit
-- **Worker-Unit-Tests** (`test_worker_helpers.py`): codecs_for_profile, width_from_height, count_segments
+- **Worker-Unit-Tests** (`test_worker_helpers.py`): codecs_for_profile, width_from_height, count_segments, audio_decoder_args
 - **API-Integration-Tests** (`test_api.py`): Smoke-Tests für alle Seiten und Endpoints, Validierung, Security (Path Traversal, große IDs), Pagination, Monitoring
+- **Download-Tests** (`test_download.py`): Original- und Qualitäts-Download, Remux, Validierung
+- **Asset-Tests** (`test_assets.py`): Cache-Busting der statischen Assets
 
 ## Changelog
 
-### v4.2 (April 2026)
-- Security: HTTP-Header (X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy)
-- Security: CSRF-Schutz per Origin/Referer-Validierung
-- Security: Health-Endpoint gibt keine internen Pfade mehr preis
-- Security: SRI-Hashes auf CDN-Scripts (HLS.js)
-- Google Fonts entfernt — nur noch System-Fonts (DSGVO-konform)
-- Encoding-Fortschritt gewichtet nach Rendition-Auflösung (realistischere ETA)
-- Worker-Heartbeat und CPU-Anzeige auch während des Encodings
-- Custom Poster bleibt bei Re-Encode erhalten
-- Kein Seiten-Reload mehr bei Aktionen (Re-Encode, Delete, Deaktivieren, Titel-Edit)
-- Re-Encode-Doppelklick-Schutz, Cancel-Button erscheint sofort
-- Logo-Schriftzug mit Feuer-Gradient-Animation (60s, uhrzeit-synchron)
-- Icon-Font entfernt (Copyright-Risiko) — alle Icons als inline SVGs
-- Header: Home-Icon immer sichtbar, aktive Seite mit Rahmen
-- Pagination: zentrierte Info, Pagesize-Dropdown oben ↓, unten ↑
+Vollständige Historie: [`CHANGELOG.md`](../CHANGELOG.md) im Repo. Highlights:
 
-### v4.0 (April 2026)
-- Open-Source-Release: Alles Branding über Umgebungsvariablen konfigurierbar
-- Keine hardcoded Domains, Logos, Firmennamen oder Credentials im Code
-- `.env.example` und `oauth2-proxy.env.example` als Konfigurationsvorlagen
-- CSS-Variable `--se-blue` umbenannt zu `--primary`
-- Monitoring-Endpoint `/health/detailed` mit umfassendem Subsystem-Check
-- 55+ automatisierte Tests (Unit + API + Security)
-- Embed-Player: Favicon, dynamischer Tab-Titel, Hover-Previews (960px)
-- Dokumentation: IT-Handbuch, Benutzerhandbuch, Architektur-SVG
-- i18n: Deutsch + Englisch (DE/EN-Umschalter im Header)
-- Komplettes Rename: Departments → Categories (DB, API, CSS, JS, Templates, Tests)
-- DB-Credentials aus docker-compose.yml in .env ausgelagert
-
-### v3.1 (April 2026)
-- Detaillierter Monitoring-Endpoint (`/health/detailed`)
-- 55+ automatisierte Tests (Unit + API + Security)
-- Embed-Player: Favicon, Tab-Titel mit Video-ID, Hover-Previews (960px)
-- 4-Spalten Stats-Layout mit Worker-CPU-Live-Anzeige
-- Interaktiv sortierbare Bereiche-Balken (persistent)
-- Verwaiste Upload-Dateien: aufklappbare Dateiliste
-- Performance: Disk-Stats Cache (10 min), Referer-Cache (10 min), Worker-Poll (5s)
-- IT-Dokumentation + Benutzerhandbuch + Architektur-Diagramm (SVG)
-
-### v3.0 (April 2026)
-- Bereiche mit Filterfunktion
-- Custom HTML-Dropdowns (Feuer-Optik)
-- Statistiken-Seite mit Kuchendiagramm, Trend-Graph, Worker-Status
-- Referer-Analyse aus NPM-Logs
-- Aktivitätslog
-- Embed-Player mit oEmbed und Hover-Previews
-- SSE statt Polling
-- Dark/Light/Auto Theme-Toggle
-- Video deaktivieren/aktivieren
-- Custom Poster setzen (ffmpeg aus Original)
-- Suchvorschläge (Autocomplete)
-- Modularer Code (main.py aufgeteilt in db/helpers/routes)
-- CSS aufgeteilt (base/components/pages)
-- JS extrahiert (app.js)
-- Security-Audit und Fixes (XSS, Path Traversal, Rate Limiting)
-
-### v2.0 (Februar 2026)
-- CMAF/fMP4 HLS
-- Atomarer Re-Encode
-- FIFO-Queue
-- Admin-UI mit Dark Mode
+- **v4.3** — Worker baut ffmpeg mit **libfdk_aac** (xHE-AAC/USAC zuverlässig dekodiert); **Single-Pass-Encoding** (Quelle einmal dekodieren, `split`-Filter) + Preset `fast`; Login-Splash entfernt; optionales `WORKER_BUILD_ONCE`; Deploy mit Layer-Cache
+- **v4.2** — Security-Header, CSRF-Schutz, SRI-Hashes, Google Fonts entfernt (DSGVO); gewichtete Encoding-ETA; Python 3.14, Valkey 9; Icon-Font → inline SVGs; Video-Download; Content-Hash-Cache-Busting
+- **v4.0** — Open-Source-Release: Branding über Env-Variablen; Departments → Categories; DE/EN-i18n; Monitoring `/health/detailed`
+- **v3.0** — Bereiche/Filter, Statistiken, Aktivitätslog, Embed-Player mit oEmbed, SSE, Dark/Light-Theme, Custom Poster
+- **v2.0** — CMAF/fMP4 HLS, atomarer Re-Encode, FIFO-Queue, Admin-UI mit Dark Mode
