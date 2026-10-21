@@ -5,6 +5,19 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.9] — 2026-10-21
+
+### Security
+- CSRF-Prüfung ist jetzt fail-closed: zustandsändernde Requests (POST/PUT/
+  DELETE/PATCH) ohne passenden `Origin`- oder `Referer`-Header werden
+  abgelehnt (vorher durchgelassen). Moderne Browser senden bei diesen
+  Methoden immer einen `Origin`; es gibt keine Server-zu-Server-POSTs an die
+  App (der Worker spricht nur mit der DB), daher kein legitimer Aufruf betroffen.
+
+### Added
+- Tests für die CSRF-Middleware (passender/fehlender/falscher Origin bzw.
+  Referer, GET bleibt ungeprüft).
+
 ## [4.6.8] — 2026-10-21
 
 ### Fixed

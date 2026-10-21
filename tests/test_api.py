@@ -35,6 +35,9 @@ def client():
 
     from main import app
     with TestClient(app, raise_server_exceptions=False) as c:
+        # CSRF middleware is fail-closed: state-changing requests need an Origin
+        # matching the Host. TestClient's Host is "testserver".
+        c.headers["origin"] = "http://testserver"
         yield c
 
 

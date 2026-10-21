@@ -138,15 +138,19 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             origin = request.headers.get("origin")
             referer = request.headers.get("referer")
             host = request.headers.get("host")
-            # Allow requests with no origin/referer (e.g. server-to-server)
+            # Fail-closed: zustandsändernde Requests brauchen einen zur Host-Zeile
+            # passenden Origin- ODER Referer-Header. Moderne Browser senden bei
+            # POST/PUT/DELETE/PATCH immer einen Origin; fehlen beide, wird
+            # abgelehnt (früher durchgelassen). Es gibt keine Server-zu-Server-
+            # POSTs an die App — der Worker spricht nur mit der DB.
             if origin:
-                origin_host = origin.split("://", 1)[-1].split("/")[0]
-                if origin_host != host:
-                    return StarletteResponse(status_code=403, content="CSRF rejected")
+                ok = origin.split("://", 1)[-1].split("/")[0] == host
             elif referer:
-                referer_host = referer.split("://", 1)[-1].split("/")[0]
-                if referer_host != host:
-                    return StarletteResponse(status_code=403, content="CSRF rejected")
+                ok = referer.split("://", 1)[-1].split("/")[0] == host
+            else:
+                ok = False
+            if not ok:
+                return StarletteResponse(status_code=403, content="CSRF rejected")
         return await call_next(request)
 
 
