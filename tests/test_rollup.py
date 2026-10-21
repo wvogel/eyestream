@@ -13,12 +13,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 from routes import misc
 
 
-def _line(date="21/Oct/2026", vid_path="/123/master.m3u8",
+def _line(date="21/Oct/2026", hms="14:33:21", offset="+0200",
+          vid_path="/123/master.m3u8",
           referer="https://doctor.example.com/praxis/"):
-    """Compose a line in the shape the three rollup regexes expect:
-    a bracketed date, the request path in quotes, referer as the last quoted
-    field at end of line."""
-    return (f'[{date}:14:33:21 +0200] 200 - GET https host.example.com '
+    """Compose a line in the shape the rollup regexes expect: a bracketed
+    timestamp with offset, the request path in quotes, referer as the last
+    quoted field at end of line."""
+    return (f'[{date}:{hms} {offset}] 200 - GET https host.example.com '
             f'"{vid_path}" [Client 1.2.3.4] "{referer}"')
 
 
@@ -120,9 +121,43 @@ def test_re_vid_does_not_match_segment():
     assert misc._RE_VID.search('"/42/720p/seg1.m4s"') is None
 
 
-def test_re_date_extracts_bracketed_date():
-    m = misc._RE_DATE.search("[21/Oct/2026:14:33:21 +0200]")
-    assert m and m.group(1) == "21/Oct/2026"
+def test_re_ts_extracts_full_timestamp():
+    m = misc._RE_TS.search("[21/Oct/2026:14:33:21 +0200]")
+    assert m and m.groups() == ("21", "Oct", "2026", "14", "33", "21", "+0200")
+
+
+# ------------------------------------------------------------------
+# Timezone bucketing — day boundary follows the log's own offset
+# (Europe/Berlin), so no off-by-one around midnight regardless of the
+# timezone NPM writes its logs in.
+# ------------------------------------------------------------------
+
+def test_utc_logged_late_evening_buckets_into_next_local_day():
+    # 23:30 UTC on Jan 1 == 00:30 Berlin (CET, +0100) on Jan 2
+    log_date, *_ = misc._parse_log_line(
+        _line(date="01/Jan/2026", hms="23:30:00", offset="+0000"))
+    assert log_date == "2026-01-02"
+
+
+def test_berlin_logged_same_instant_buckets_identically():
+    # same instant, written with the Berlin offset -> same local day
+    log_date, *_ = misc._parse_log_line(
+        _line(date="02/Jan/2026", hms="00:30:00", offset="+0100"))
+    assert log_date == "2026-01-02"
+
+
+def test_dst_summer_offset_respected():
+    # 23:30 UTC on Aug 1 == 01:30 Berlin (CEST, +0200) on Aug 2
+    log_date, *_ = misc._parse_log_line(
+        _line(date="01/Aug/2026", hms="23:30:00", offset="+0000"))
+    assert log_date == "2026-08-02"
+
+
+def test_early_morning_local_stays_same_day():
+    # 00:30 Berlin stays on its own day (regression guard for the fix)
+    log_date, *_ = misc._parse_log_line(
+        _line(date="15/Jun/2026", hms="00:30:00", offset="+0200"))
+    assert log_date == "2026-06-15"
 
 
 # ------------------------------------------------------------------

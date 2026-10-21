@@ -5,7 +5,7 @@ import subprocess
 import threading
 import logging
 from collections import defaultdict
-from datetime import datetime, UTC, timedelta
+from datetime import datetime, UTC, timezone, timedelta
 from math import ceil
 
 from fastapi import APIRouter, Request, Query
@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse
 
 import db
 from helpers import (
-    NPM_LOG_DIR, NPM_SITE_ID, REFERER_IGNORE_SEEDS,
+    NPM_LOG_DIR, NPM_SITE_ID, REFERER_IGNORE_SEEDS, LOCAL_TZ,
     get_email, format_local_dt,
 )
 
@@ -228,7 +228,7 @@ def search_suggest(q: str = Query("")):
 # Referers
 # ---------------------------------------------------------------------
 
-_RE_DATE = re.compile(r'\[(\d{2}/\w{3}/\d{4}):')
+_RE_TS = re.compile(r'\[(\d{2})/(\w{3})/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-]\d{4})\]')
 _RE_VID = re.compile(r'"/(\d+)/master\.m3u8')
 _RE_REF = re.compile(r'"([^"]*)"$')
 _MONTHS = {"Jan": "01", "Feb": "02", "Mar": "03", "Apr": "04", "May": "05", "Jun": "06",
@@ -243,11 +243,25 @@ def _parse_log_line(line):
     kein verwertbarer Referer vorliegt (leer, "-" oder auf der Ignore-Liste) —
     der Aufruf zählt dann trotzdem, nur ohne Referer-Zuordnung.
     """
-    dm = _RE_DATE.search(line)
-    if not dm:
+    tm = _RE_TS.search(line)
+    if not tm:
         return None
-    dd, mm, yy = dm.group(1).split("/")
-    log_date = f"{yy}-{_MONTHS.get(mm, '01')}-{dd}"
+    dd, mon, yyyy, HH, MM, SS, off = tm.groups()
+    month = _MONTHS.get(mon)
+    if month is None:
+        return None
+    sign = 1 if off[0] == "+" else -1
+    tzoff = timezone(sign * timedelta(hours=int(off[1:3]), minutes=int(off[3:5])))
+    try:
+        ts = datetime(int(yyyy), int(month), int(dd),
+                      int(HH), int(MM), int(SS), tzinfo=tzoff)
+    except ValueError:
+        return None
+    # Der echte Zeitpunkt (samt Offset aus der Zeile) wird in die lokale
+    # Zeitzone umgerechnet und erst dann nach lokalem Kalendertag gebucket — so
+    # passen Tagesgrenzen und Fenster zusammen, egal in welcher Zeitzone NPM
+    # seine Logs schreibt (kein Off-by-one um Mitternacht).
+    log_date = ts.astimezone(LOCAL_TZ).date().isoformat()
     vm = _RE_VID.search(line)
     if not vm:
         return None
@@ -300,7 +314,7 @@ def _collect_rollup():
         return
     try:
         files = _log_files()
-        today = datetime.now(UTC).date()
+        today = datetime.now(LOCAL_TZ).date()
         window_start = today - timedelta(days=REFERER_DAYS - 1)
         with db.pool.connection() as c:
             done = {r["day"] for r in c.execute(
@@ -317,7 +331,7 @@ def _collect_rollup():
         need_str = {d.isoformat() for d in need}
 
         min_day = min(need)
-        cutoff_ts = datetime(min_day.year, min_day.month, min_day.day, tzinfo=UTC).timestamp()
+        cutoff_ts = datetime(min_day.year, min_day.month, min_day.day, tzinfo=LOCAL_TZ).timestamp()
         recent = [f for f in files if _mtime_ok(f, cutoff_ts)]
 
         day_hits: dict = defaultdict(int)
@@ -399,7 +413,7 @@ def get_referers():
     # nächsten Poll.
     _trigger_rollup_async()
 
-    cutoff = datetime.now(UTC).date() - timedelta(days=REFERER_DAYS - 1)
+    cutoff = datetime.now(LOCAL_TZ).date() - timedelta(days=REFERER_DAYS - 1)
     with db.pool.connection() as c:
         ignore_patterns = [r["pattern"] for r in c.execute("SELECT pattern FROM referer_ignore").fetchall()]
         vd = c.execute("SELECT video_id, day, hits FROM view_daily WHERE day >= %s", (cutoff,)).fetchall()
@@ -444,7 +458,7 @@ def get_referers():
     # Tatsächlich abgedeckter Zeitraum (wächst mit, bis REFERER_DAYS erreicht ist).
     if vd:
         earliest = min(r["day"] for r in vd)
-        period_days = min((datetime.now(UTC).date() - earliest).days + 1, REFERER_DAYS)
+        period_days = min((datetime.now(LOCAL_TZ).date() - earliest).days + 1, REFERER_DAYS)
         period_from = earliest.isoformat()
     else:
         period_days = REFERER_DAYS

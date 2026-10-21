@@ -5,6 +5,21 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.8] — 2026-10-21
+
+### Fixed
+- View-Rollup bucketet Aufrufe jetzt zeitzonenrichtig: `_parse_log_line` liest
+  den Offset (z. B. `+0200`) aus jeder Logzeile mit, rechnet den Zeitpunkt in
+  `LOCAL_TZ` (Europe/Berlin) um und bucket erst dann nach lokalem Kalendertag.
+  Fenster-/„heute"-/Finalisierungs-Logik rechnet ebenfalls in `LOCAL_TZ` statt
+  UTC. Behebt das Off-by-one um Mitternacht — unabhängig davon, in welcher
+  Zeitzone NPM seine Logs schreibt (keine Annahme mehr). Bestehende,
+  finalisierte Tage bleiben erhalten (kein Rollup-Reset).
+
+### Added
+- Tests für die Zeitzonen-Bucketing-Grenzen (UTC-Log spät abends → nächster
+  lokaler Tag, identischer Zeitpunkt mit Berlin-Offset, Sommer-/Winter-DST).
+
 ## [4.6.7] — 2026-10-21
 
 ### Changed
