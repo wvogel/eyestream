@@ -5,6 +5,13 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.4.1] — 2026-10-21
+
+### Changed
+- UI: Seitenhintergrund ist jetzt **flach** in der Smile-Eyes-Hintergrundfarbe
+  (hell Paper `#F8F5F2`, dunkel `#0b0f1a`) statt des bisherigen Farbverlaufs
+  mit Orange-/Navy-Schimmer. Der Orange-Rot-Feuereffekt bleibt als Akzent.
+
 ## [4.4.0] — 2026-10-21
 
 ### Changed

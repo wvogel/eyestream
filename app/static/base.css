@@ -815,12 +815,7 @@ html[data-theme="dark"] .footer-inner a:hover {
    Admin Look (Splash Inspired)
 ================================================= */
 body {
-  background:
-    radial-gradient(circle at 16% 8%, rgba(255, 168, 0, 0.16), transparent 33%),
-    radial-gradient(circle at 82% 10%, rgba(255, 76, 0, 0.14), transparent 30%),
-    radial-gradient(circle at 50% 95%, rgba(20, 20, 80, 0.12), transparent 46%),
-    linear-gradient(180deg, var(--surface-1) 0%, var(--surface-2) 100%);
-  background-attachment: fixed;
+  background: var(--bg);
 }
 
 main {
@@ -983,12 +978,7 @@ html[data-theme="dark"] {
 }
 
 html[data-theme="dark"] body {
-  background:
-    radial-gradient(circle at 20% 10%, rgba(255, 170, 0, 0.24), transparent 35%),
-    radial-gradient(circle at 80% 8%, rgba(255, 67, 0, 0.18), transparent 33%),
-    radial-gradient(circle at 50% 90%, rgba(20, 20, 80, 0.38), transparent 46%),
-    linear-gradient(180deg, var(--surface-1) 0%, var(--surface-2) 100%);
-  background-attachment: fixed;
+  background: var(--bg);
 }
 
 html[data-theme="dark"] header {
