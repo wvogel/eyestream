@@ -378,6 +378,7 @@
 }
 
 .video-views-badge {
+  position: relative;
   color: #ffffff;
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(4px);
@@ -772,10 +773,33 @@ html[data-theme="dark"] .pill-help:hover {
 }
 
 .video-referer-badge:hover .referer-tooltip,
+.video-views-badge:hover .referer-tooltip,
 .referer-tooltip:hover {
   visibility: visible;
   opacity: 1;
   transition: opacity var(--motion-mid) ease, visibility 0s linear 0s;
+}
+
+.views-tt-head {
+  font-size: .66rem;
+  font-weight: 600;
+  opacity: .6;
+}
+
+.views-total {
+  font-weight: 700;
+  font-size: .95rem;
+  margin: .2rem 0 .35rem;
+}
+
+.views-spark {
+  display: block;
+  color: var(--flame-3);
+}
+
+.views-spark rect {
+  fill: currentColor;
+  opacity: .9;
 }
 
 .referer-tooltip strong {

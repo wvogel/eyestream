@@ -5,6 +5,15 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.0] — 2026-10-21
+
+### Added
+- Stats: Der Aufrufe-Badge zeigt für Videos **ab 100 Aufrufen** (im erfassten
+  Zeitraum) ein Hover-Popup im Stil des Referer-Popups — mit Gesamtzahl und
+  einem kleinen **Tagesverlauf-Graph** (Sparkline je Tag). Darunterliegende
+  Videos behalten den einfachen Text-Hover. `/referers` liefert dazu
+  `video_trend` je Video-ID.
+
 ## [4.5.3] — 2026-10-21
 
 ### Fixed

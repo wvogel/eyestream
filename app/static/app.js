@@ -699,6 +699,35 @@ function stopPreviewRotation(vid) {
           ? new Date(vFrom[vid]).toLocaleDateString(LANG === "de" ? "de-DE" : "en-US")
           : "";
       }
+      function buildViewsTooltip(vid, count, series) {
+        var byDay = {};
+        series.forEach(function (p) { byDay[p.date] = p.hits; });
+        function dstr(dt) {
+          return dt.getUTCFullYear() + "-" +
+            String(dt.getUTCMonth() + 1).padStart(2, "0") + "-" +
+            String(dt.getUTCDate()).padStart(2, "0");
+        }
+        var now = new Date();
+        var today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+        var days = [];
+        for (var d = new Date(series[0].date + "T00:00:00Z"); d <= today; d.setUTCDate(d.getUTCDate() + 1)) {
+          days.push(byDay[dstr(d)] || 0);
+        }
+        var maxH = Math.max.apply(null, days) || 1;
+        var bw = 6, gap = 2, h = 40, pad = 1;
+        var w = days.length * (bw + gap) + pad * 2;
+        var bars = days.map(function (hits, i) {
+          var bh = hits > 0 ? Math.max(2, Math.round((hits / maxH) * (h - 4))) : 0;
+          return '<rect x="' + (pad + i * (bw + gap)) + '" y="' + (h - bh) + '" width="' + bw + '" height="' + bh + '" rx="1"></rect>';
+        }).join("");
+        var tt = document.createElement("div");
+        tt.className = "referer-tooltip views-tooltip";
+        tt.innerHTML =
+          '<div class="views-tt-head">' + T("video.views_title", { date: periodFor(vid) }) + '</div>' +
+          '<div class="views-total">' + count.toLocaleString(LANG === "de" ? "de-DE" : "en-US") + ' ' + T("stat.views") + '</div>' +
+          '<svg class="views-spark" viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" preserveAspectRatio="none" aria-hidden="true">' + bars + '</svg>';
+        return tt;
+      }
 
       if (data.views) {
         Object.keys(data.views).forEach(function (vid) {
@@ -708,7 +737,12 @@ function stopPreviewRotation(vid) {
           if (count > 0) {
             badge.hidden = false;
             badge.innerText = count.toLocaleString(LANG === "de" ? "de-DE" : "en-US") + " " + T("stat.views");
-            badge.title = T("video.views_title", { date: periodFor(vid) });
+            var series = (data.video_trend || {})[vid];
+            if (series && series.length) {
+              badge.appendChild(buildViewsTooltip(vid, count, series));
+            } else {
+              badge.title = T("video.views_title", { date: periodFor(vid) });
+            }
           }
         });
       }

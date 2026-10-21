@@ -369,6 +369,7 @@ def get_referers():
     views: dict = defaultdict(int)
     trend_by_day: dict = defaultdict(int)
     video_from: dict = {}
+    video_series: dict = defaultdict(list)
     for r in vd:
         v = str(r["video_id"])
         day = r["day"].isoformat()
@@ -376,6 +377,12 @@ def get_referers():
         trend_by_day[day] += r["hits"]
         if v not in video_from or day < video_from[v]:
             video_from[v] = day
+        video_series[v].append({"date": day, "hits": r["hits"]})
+    # Tagesverlauf je Video nur für Videos ab 100 Aufrufen (Popup mit Graph).
+    video_trend = {
+        v: sorted(rows, key=lambda x: x["date"])
+        for v, rows in video_series.items() if views[v] >= 100
+    }
 
     referer_domains: dict = defaultdict(set)
     referer_urls: dict = defaultdict(set)
@@ -411,6 +418,7 @@ def get_referers():
         "period_days": period_days,
         "period_from": period_from,
         "video_from": video_from,
+        "video_trend": video_trend,
     }
     _referer_cache["data"] = response
     _referer_cache["ts"] = now
