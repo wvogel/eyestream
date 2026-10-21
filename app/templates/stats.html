@@ -283,12 +283,17 @@ function updateWorkerBox(w) {
   document.getElementById("worker-detail").innerText = isOk ? "Worker " + w.worker_status + " (" + w.last_seen_seconds_ago + "s)" : T("stat.worker_unreachable");
 }
 
-setInterval(function () {
+function pollWorker() {
   fetch("/worker/status", { cache: "no-store" })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (w) { if (w) updateWorkerBox(w); })
     .catch(function () {});
-}, 5000);
+}
+// Nur pollen, wenn der Tab sichtbar ist; bei Rückkehr sofort aktualisieren.
+setInterval(function () { if (!document.hidden) pollWorker(); }, 5000);
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) pollWorker();
+});
 
 function fmtNum(n) {
   return Number(n).toLocaleString(LANG === "de" ? "de-DE" : "en-US");

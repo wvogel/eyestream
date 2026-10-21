@@ -407,14 +407,18 @@ def video_progress(vid: int):
 async def video_events(vid: int):
     MAX_SSE_DURATION = 30 * 60  # 30 minutes max
 
+    def _fetch_video():
+        with db.pool.connection() as c:
+            return c.execute(
+                "SELECT status, progress, eta_seconds, poster_url, playlist_url, cpu_percent FROM videos WHERE id=%s",
+                (vid,),
+            ).fetchone()
+
     async def event_stream():
         start = time.time()
         while time.time() - start < MAX_SSE_DURATION:
-            with db.pool.connection() as c:
-                v = c.execute(
-                    "SELECT status, progress, eta_seconds, poster_url, playlist_url, cpu_percent FROM videos WHERE id=%s",
-                    (vid,),
-                ).fetchone()
+            # Blockierende DB-Abfrage aus dem Event-Loop heraushalten.
+            v = await asyncio.to_thread(_fetch_video)
 
             if not v:
                 yield f"data: {json.dumps({'status': 'missing'})}\n\n"

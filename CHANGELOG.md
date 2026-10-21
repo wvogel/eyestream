@@ -5,6 +5,17 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.15] — 2026-10-21
+
+### Changed
+- `health/detailed` startet den `ffmpeg -version`-Check nicht mehr bei jedem
+  Aufruf, sondern cacht das Ergebnis 60 s (Monitoring kann häufig pollen, ohne
+  pro Aufruf einen Prozess zu starten).
+- `stats.html` pollt `/worker/status` nicht mehr im Hintergrund-Tab
+  (`document.hidden`) und aktualisiert bei Rückkehr sofort.
+- SSE-Fortschritt (`/events/{id}`) hält die blockierende DB-Abfrage über
+  `asyncio.to_thread` aus dem Event-Loop heraus.
+
 ## [4.6.14] — 2026-10-21
 
 ### Changed

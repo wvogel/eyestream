@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _referer_cache: dict = {"data": None, "ts": 0}
+# ffmpeg-Verfügbarkeit für health/detailed cachen (sonst pro Aufruf ein Prozess).
+_ffmpeg_check: dict = {"ts": 0.0, "status": "missing"}
 
 REFERER_IGNORE_DOMAINS = set([s.strip() for s in REFERER_IGNORE_SEEDS.split(",") if s.strip()] + ["localhost", "127.0.0.1", "-", ""])
 
@@ -92,13 +94,19 @@ def health_detailed():
         checks["worker"] = {"status": "error"}
         overall = "degraded"
 
-    # ffmpeg availability
-    try:
-        import subprocess as sp
-        result = sp.run(["ffmpeg", "-version"], capture_output=True, timeout=5)
-        checks["ffmpeg"] = {"status": "ok" if result.returncode == 0 else "error"}
-    except Exception:
-        checks["ffmpeg"] = {"status": "missing"}
+    # ffmpeg availability (gecacht: health/detailed startet sonst pro Aufruf
+    # einen ffmpeg-Prozess; die Verfügbarkeit ändert sich praktisch nie).
+    ff_now = time.time()
+    if ff_now - _ffmpeg_check["ts"] > 60:
+        try:
+            import subprocess as sp
+            result = sp.run(["ffmpeg", "-version"], capture_output=True, timeout=5)
+            _ffmpeg_check["status"] = "ok" if result.returncode == 0 else "error"
+        except Exception:
+            _ffmpeg_check["status"] = "missing"
+        _ffmpeg_check["ts"] = ff_now
+    checks["ffmpeg"] = {"status": _ffmpeg_check["status"]}
+    if _ffmpeg_check["status"] == "missing":
         overall = "degraded"
 
     # Disk space
