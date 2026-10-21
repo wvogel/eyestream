@@ -5,6 +5,15 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.3] — 2026-10-21
+
+### Changed
+- CDN/Nginx: HLS-Playlists (`.m3u8`) werden jetzt mit `Cache-Control: no-cache`
+  ausgeliefert (immer revalidiert), Segmente/Init/Poster/Previews mit
+  `max-age=300` statt `immutable`. Dadurch sehen Zuschauer nach einem
+  **Re-Encode** zeitnah (≤5 min) die neue Fassung, ohne hart neu zu laden;
+  laufendes Playback bleibt durch die kurze Segment-Cache flüssig.
+
 ## [4.6.2] — 2026-10-21
 
 ### Changed
