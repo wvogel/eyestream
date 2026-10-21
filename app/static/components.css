@@ -1481,7 +1481,7 @@ html[data-theme="dark"] .activity-table td {
 .activity-action--cat { background: rgba(90,165,255,.12); color: #2a6ab8; }
 
 html[data-theme="dark"] .activity-action--upload { color: #43d18e; }
-html[data-theme="dark"] .activity-action--delete { color: #ff8f8f; }
+html[data-theme="dark"] .activity-action--delete { color: #f4a3ad; }
 html[data-theme="dark"] .activity-action--disable { color: #ffb060; }
 html[data-theme="dark"] .activity-action--enable { color: #43d18e; }
 html[data-theme="dark"] .activity-action--rename { color: #a0a8d0; }

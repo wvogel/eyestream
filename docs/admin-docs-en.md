@@ -1,4 +1,4 @@
-# Eyestream — IT Documentation (v4.3)
+# Eyestream — IT Documentation (v4.4)
 
 ## Repository
 
@@ -200,7 +200,7 @@ docker compose up -d
 - **ffmpeg build:** the worker image compiles ffmpeg from source (one-time compile, ~5 min). Thanks to the layer cache only when `worker/Dockerfile` changes — regular deploys are fast.
 - **`WORKER_BUILD_ONCE=true`** (`.env`): if the `eyestream-worker` image already exists, it is reused instead of rebuilt. Force a rebuild: `docker image rm eyestream-worker`.
 
-Versioning: fixed version number in `app/helpers.py` (`APP_VERSION`), currently `Version 4.3.2`.
+Versioning: fixed version number in `app/helpers.py` (`APP_VERSION`), currently `Version 4.4.0`.
 
 ## Environment Variables
 
@@ -277,7 +277,7 @@ Response:
 ```json
 {
   "status": "ok",
-  "version": "Version 4.3.2",
+  "version": "Version 4.4.0",
   "checks": {
     "database": {"status": "ok"},
     "worker": {"status": "ok", "worker_status": "idle", "last_seen_seconds_ago": 3, "cpu_percent": 12},
@@ -312,6 +312,7 @@ pytest tests/ -v
 
 Full history: [`CHANGELOG.md`](../CHANGELOG.md) in the repo. Highlights:
 
+- **v4.4** — UI aligned to the **Smile Eyes design** (colors: paper/sand/sage/navy, dark tokens, yellow header hover); the orange-red fire effect and orange highlights are kept
 - **v4.3** — worker builds ffmpeg with **libfdk_aac** (xHE-AAC/USAC decoded reliably); **single-pass encoding** (decode once, `split` filter) + preset `fast`; login splash removed; optional `WORKER_BUILD_ONCE`; deploy with layer cache
 - **v4.2** — security headers, CSRF protection, SRI hashes, Google Fonts removed (GDPR); weighted encoding ETA; Python 3.14, Valkey 9; icon font → inline SVGs; video download; content-hash cache busting
 - **v4.0** — open-source release: branding via env variables; Departments → Categories; DE/EN i18n; monitoring `/health/detailed`

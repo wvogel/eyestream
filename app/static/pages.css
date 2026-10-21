@@ -411,7 +411,7 @@ html[data-theme="dark"] .cat-edit-btn.secondary:hover {
    Stats Page
 ================================================= */
 .worker-status-card[hidden] { display: none !important; }
-.worker-status-card.worker-ok { border-color: #2ecc71; }
+.worker-status-card.worker-ok { border-color: #4A8F6B; }
 .worker-status-card.worker-stale { border-color: var(--danger); }
 
 .disk-warning {
@@ -423,7 +423,7 @@ html[data-theme="dark"] .cat-edit-btn.secondary:hover {
   color: #a32121;
   margin-bottom: .6rem;
 }
-html[data-theme="dark"] .disk-warning { color: #ff8f8f; }
+html[data-theme="dark"] .disk-warning { color: #f4a3ad; }
 
 .stats-unified-grid {
   display: grid;

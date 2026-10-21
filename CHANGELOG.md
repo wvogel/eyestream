@@ -5,6 +5,16 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.4.0] — 2026-10-21
+
+### Changed
+- UI: Farbwelt auf das **Smile Eyes Design** angeglichen. Kühle/blaustichige
+  Flächen, Linien und Fortschritts-Töne weichen Paper/Sand/Sage/Navy (hell)
+  bzw. den Smile-Eyes-Dark-Tokens (`#0b0f1a`/`#131a2b`/`#eeeef1`/`#1e2d44` …).
+  Kopfzeilen-Links in Paper, Hover/aktiv in Gelb. Sekundär-Buttons und
+  Success-/Danger-Töne angeglichen; `color-scheme: dark` für Formularfelder.
+  **Der Orange-Rot-Feuereffekt und die Orange-Highlights bleiben unverändert.**
+
 ## [4.3.2] — 2026-10-21
 
 ### Fixed
