@@ -1,0 +1,123 @@
+"""Unit tests for the view-rollup log parsing (app/routes/misc.py).
+
+These cover the per-line parser `_parse_log_line` and the matching regexes.
+No DB, no subprocess, no NPM logs required — the parser is pure.
+"""
+import sys
+import os
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
+
+from routes import misc
+
+
+def _line(date="21/Oct/2026", vid_path="/123/master.m3u8",
+          referer="https://doctor.example.com/praxis/"):
+    """Compose a line in the shape the three rollup regexes expect:
+    a bracketed date, the request path in quotes, referer as the last quoted
+    field at end of line."""
+    return (f'[{date}:14:33:21 +0200] 200 - GET https host.example.com '
+            f'"{vid_path}" [Client 1.2.3.4] "{referer}"')
+
+
+# ------------------------------------------------------------------
+# _parse_log_line — happy path
+# ------------------------------------------------------------------
+
+def test_parse_valid_line():
+    log_date, vid, domain, url = misc._parse_log_line(_line())
+    assert log_date == "2026-10-21"
+    assert vid == 123
+    assert domain == "doctor.example.com"
+    # trailing slash is stripped
+    assert url == "https://doctor.example.com/praxis"
+
+
+def test_parse_month_mapping():
+    log_date, *_ = misc._parse_log_line(_line(date="05/Jan/2026"))
+    assert log_date == "2026-01-05"
+    log_date, *_ = misc._parse_log_line(_line(date="31/Dec/2025"))
+    assert log_date == "2025-12-31"
+
+
+# ------------------------------------------------------------------
+# _parse_log_line — lines that must NOT count as a view
+# ------------------------------------------------------------------
+
+def test_parse_no_date_returns_none():
+    assert misc._parse_log_line('no date here "/123/master.m3u8" "ref"') is None
+
+
+def test_parse_segment_request_is_ignored():
+    # media segments must not be counted — only master.m3u8 does
+    assert misc._parse_log_line(_line(vid_path="/123/720p/seg00001.m4s")) is None
+
+
+def test_parse_init_segment_is_ignored():
+    assert misc._parse_log_line(_line(vid_path="/123/1080p/init.mp4")) is None
+
+
+def test_parse_embed_page_is_ignored():
+    # the earlier double-counting bug: embed page loads must not count
+    assert misc._parse_log_line(_line(vid_path="/embed/123")) is None
+
+
+def test_parse_variant_playlist_is_ignored():
+    assert misc._parse_log_line(_line(vid_path="/123/720p/playlist.m3u8")) is None
+
+
+# ------------------------------------------------------------------
+# _parse_log_line — referer normalisation
+# ------------------------------------------------------------------
+
+def test_parse_http_referer_upgraded_to_https():
+    _, _, domain, url = misc._parse_log_line(
+        _line(referer="http://doctor.example.com/praxis/"))
+    assert domain == "doctor.example.com"
+    assert url == "https://doctor.example.com/praxis"
+
+
+def test_parse_query_string_stripped():
+    _, _, domain, url = misc._parse_log_line(
+        _line(referer="https://x.example.com/p/?utm_source=foo&a=b"))
+    assert domain == "x.example.com"
+    assert url == "https://x.example.com/p"
+
+
+def test_parse_port_stripped_from_domain_but_kept_in_url():
+    _, _, domain, url = misc._parse_log_line(
+        _line(referer="https://host.example.com:8443/p"))
+    assert domain == "host.example.com"
+    assert url == "https://host.example.com:8443/p"
+
+
+def test_parse_empty_referer_counts_view_without_referer():
+    log_date, vid, domain, url = misc._parse_log_line(_line(referer="-"))
+    assert (log_date, vid) == ("2026-10-21", 123)
+    assert domain is None and url is None
+
+
+def test_parse_ignored_domain_counts_view_without_referer():
+    # localhost is in REFERER_IGNORE_DOMAINS -> hit counts, referer dropped
+    log_date, vid, domain, url = misc._parse_log_line(
+        _line(referer="https://localhost/x"))
+    assert (log_date, vid) == ("2026-10-21", 123)
+    assert domain is None and url is None
+
+
+# ------------------------------------------------------------------
+# Regexes directly — guards for the "master.m3u8 only" counting rule
+# ------------------------------------------------------------------
+
+def test_re_vid_matches_master_with_query():
+    m = misc._RE_VID.search('"/42/master.m3u8?foo=1 HTTP/1.1"')
+    assert m and m.group(1) == "42"
+
+
+def test_re_vid_does_not_match_segment():
+    assert misc._RE_VID.search('"/42/720p/seg1.m4s"') is None
+
+
+def test_re_date_extracts_bracketed_date():
+    m = misc._RE_DATE.search("[21/Oct/2026:14:33:21 +0200]")
+    assert m and m.group(1) == "21/Oct/2026"

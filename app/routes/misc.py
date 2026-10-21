@@ -235,6 +235,40 @@ _MONTHS = {"Jan": "01", "Feb": "02", "Mar": "03", "Apr": "04", "May": "05", "Jun
            "Jul": "07", "Aug": "08", "Sep": "09", "Oct": "10", "Nov": "11", "Dec": "12"}
 
 
+def _parse_log_line(line):
+    """Eine NPM-Access-Log-Zeile in (log_date, vid, domain, url) zerlegen.
+
+    Gibt None zurück, wenn die Zeile kein Datum oder keine master.m3u8-ID
+    enthält (dann zählt sie nicht als Aufruf). domain und url sind None, wenn
+    kein verwertbarer Referer vorliegt (leer, "-" oder auf der Ignore-Liste) —
+    der Aufruf zählt dann trotzdem, nur ohne Referer-Zuordnung.
+    """
+    dm = _RE_DATE.search(line)
+    if not dm:
+        return None
+    dd, mm, yy = dm.group(1).split("/")
+    log_date = f"{yy}-{_MONTHS.get(mm, '01')}-{dd}"
+    vm = _RE_VID.search(line)
+    if not vm:
+        return None
+    vid = int(vm.group(1))
+
+    domain = url = None
+    rm = _RE_REF.search(line.rstrip())
+    if rm:
+        ref = rm.group(1)
+        if ref and ref != "-":
+            domain = ref.split("//", 1)[1].split("/")[0].split(":")[0] if "//" in ref else ref
+            if domain in REFERER_IGNORE_DOMAINS:
+                domain = None
+            else:
+                clean = ref.split("?")[0].rstrip("/")
+                if clean.startswith("http://"):
+                    clean = "https://" + clean[7:]
+                url = clean
+    return (log_date, vid, domain, url)
+
+
 def _log_files():
     if not NPM_SITE_ID or not os.path.isdir(NPM_LOG_DIR):
         return []
@@ -293,31 +327,15 @@ def _collect_rollup():
                 cmd = ["zgrep", "-h", "-e", "master.m3u8"] + recent
                 res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
                 for line in res.stdout.splitlines():
-                    dm = _RE_DATE.search(line)
-                    if not dm:
+                    parsed = _parse_log_line(line)
+                    if not parsed:
                         continue
-                    dd, mm, yy = dm.group(1).split("/")
-                    log_date = f"{yy}-{_MONTHS.get(mm, '01')}-{dd}"
+                    log_date, vid, domain, url = parsed
                     if log_date not in need_str:
                         continue
-                    vm = _RE_VID.search(line)
-                    if not vm:
-                        continue
-                    vid = int(vm.group(1))
                     day_hits[(log_date, vid)] += 1
-                    rm = _RE_REF.search(line.rstrip())
-                    if not rm:
-                        continue
-                    ref = rm.group(1)
-                    if not ref or ref == "-":
-                        continue
-                    domain = ref.split("//", 1)[1].split("/")[0].split(":")[0] if "//" in ref else ref
-                    if domain in REFERER_IGNORE_DOMAINS:
-                        continue
-                    clean = ref.split("?")[0].rstrip("/")
-                    if clean.startswith("http://"):
-                        clean = "https://" + clean[7:]
-                    day_ref[(log_date, vid, domain, clean)] += 1
+                    if domain and url:
+                        day_ref[(log_date, vid, domain, url)] += 1
             except Exception as exc:
                 logger.warning("Rollup-Scan fehlgeschlagen: %s", exc)
                 return

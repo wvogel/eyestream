@@ -5,6 +5,19 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.5] — 2026-10-21
+
+### Added
+- Tests fürs View-Rollup-Parsing und die Cache-Control-Middleware
+  (`tests/test_rollup.py`, `tests/test_cache_headers.py`): Datum-/Video-ID-/
+  Referer-Zerlegung inkl. „nur master.m3u8 zählt"-Regel, http→https, Query-
+  Strip, Port-Behandlung, Ignore-Domains; sowie no-cache für HTML,
+  immutable für gehashte Assets, kurze TTL sonst.
+
+### Changed
+- `_collect_rollup` nutzt jetzt eine herausgezogene, reine Funktion
+  `_parse_log_line` (verhaltensgleich) — dadurch isoliert testbar.
+
 ## [4.6.4] — 2026-10-21
 
 ### Fixed
