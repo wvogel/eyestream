@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Das gesamte Skript ist in { } gekapselt, damit bash es KOMPLETT parst,
+# bevor der erste Befehl läuft. Sonst könnte `git reset --hard` dieses
+# gerade laufende Skript unter uns austauschen (bash liest sonst häppchen-
+# weise weiter und führt ab da Müll aus).
+{
 set -euo pipefail
 
 cd "$DEPLOY_PATH"
@@ -16,17 +21,20 @@ if [ -f .env ]; then
   fi
 fi
 
-docker compose down
-
+# Kein `docker compose down`: der öffentliche Nginx (public) und die DB bleiben
+# durchgehend oben, damit Zuschauer während des Deploys nicht abreißen.
+# `up -d --build` baut nur Services mit build-Sektion (app, worker) neu und
+# ersetzt danach ausschließlich Container mit geändertem Image/Config.
 # WORKER_BUILD_ONCE=true: Worker-Image (mit selbst kompiliertem ffmpeg) nur
 # EINMAL bauen. Existiert eyestream-worker schon, wird es wiederverwendet —
-# kein erneutes ffmpeg-Kompilieren. Fehlt es, wird es (einmalig) gebaut.
-# Ohne den Schalter: normaler Build mit Layer-Cache.
-# Neubau erzwingen: `docker image rm eyestream-worker`, dann deployen.
+# der Worker wird dann nicht mal neu gestartet, ein laufendes Encode überlebt
+# den App-Deploy. Neubau erzwingen: `docker image rm eyestream-worker`.
 if [ "$worker_build_once" = "true" ] && docker image inspect eyestream-worker >/dev/null 2>&1; then
   echo "WORKER_BUILD_ONCE: Image eyestream-worker vorhanden -> wird wiederverwendet (kein Build)."
-  docker compose build app
+  docker compose up -d --build app
+  docker compose up -d                # restliche Services starten, falls unten (ohne Rebuild)
 else
-  docker compose build
+  docker compose up -d --build
 fi
-docker compose up -d
+}
+exit

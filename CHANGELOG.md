@@ -5,6 +5,19 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.6.6] — 2026-10-21
+
+### Changed
+- `deploy.sh` ohne `docker compose down`: `up -d --build` ersetzt nur Container
+  mit geändertem Image/Config, der öffentliche Nginx und die DB bleiben
+  durchgehend oben — kein Zuschauer-Abriss mehr während des Deploys. Im
+  `WORKER_BUILD_ONCE`-Pfad wird der Worker nicht neu gestartet, ein laufendes
+  Encode überlebt einen App-Deploy.
+
+### Fixed
+- `deploy.sh` ist jetzt in `{ }` gekapselt, damit bash das Skript vollständig
+  parst, bevor `git reset --hard` es ggf. unter sich austauscht.
+
 ## [4.6.5] — 2026-10-21
 
 ### Added
