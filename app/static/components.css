@@ -360,6 +360,7 @@
   font-size: .65rem;
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .video-duration-badge {
@@ -386,7 +387,6 @@
   position: relative;
   color: #fff;
   background: linear-gradient(105deg, var(--flame-3), var(--flame-2));
-  cursor: default;
 }
 
 .video-views-badge[hidden],

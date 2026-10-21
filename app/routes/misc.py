@@ -390,11 +390,18 @@ def get_referers():
     }
     top_domains = sorted(global_domain_counts.items(), key=lambda x: -x[1])
     trend = sorted([{"date": d, "hits": h} for d, h in trend_by_day.items()], key=lambda x: x["date"])
+    # Tatsächlich abgedeckter Zeitraum (wächst mit, bis REFERER_DAYS erreicht ist).
+    if vd:
+        earliest = min(r["day"] for r in vd)
+        period_days = min((datetime.now(UTC).date() - earliest).days + 1, REFERER_DAYS)
+    else:
+        period_days = REFERER_DAYS
     response = {
         "referers": per_video,
         "top_domains": [{"domain": d, "hits": h} for d, h in top_domains],
         "views": dict(views),
         "trend": trend,
+        "period_days": period_days,
     }
     _referer_cache["data"] = response
     _referer_cache["ts"] = now

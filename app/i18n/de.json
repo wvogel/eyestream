@@ -60,7 +60,7 @@
   "video.status_disabled": "Deaktiviert",
   "video.status_waiting_full": "Wartet auf Encoding",
   "video.no_category": "Kein Bereich",
-  "video.views_title": "Playlist-Aufrufe der letzten 30 Tage",
+  "video.views_title": "Playlist-Aufrufe der letzten {days} Tage",
 
   "label.note": "Notiz",
   "label.category": "Bereich",
@@ -172,7 +172,7 @@
   "modal.url_text_wiki": "Ein fertiger Player inklusive des gew\u00e4hlten Vorschaubildes. Ideal zum Embedden in der <strong>Wissensdatenbank</strong> (Outline Wiki): URL einf\u00fcgen und \u201eEmbed\u201c w\u00e4hlen.",
 
   "referer.embedded_on": "Eingebunden auf",
-  "referer.last_4_days": "(letzte 30 Tage)",
+  "referer.last_4_days": "(letzte {days} Tage)",
 
   "embed.not_found": "Video nicht gefunden",
   "embed.unavailable": "Dieses Video ist nicht verf\u00fcgbar.",

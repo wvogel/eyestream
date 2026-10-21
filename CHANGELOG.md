@@ -5,6 +5,17 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.5.1] — 2026-10-21
+
+### Changed
+- Stats: Die Aufruf-Labels zeigen den **tatsächlich abgedeckten Zeitraum**
+  statt pauschal „30 Tage" — solange die Historie noch wächst (z. B. „letzte
+  6 Tage"), bis 30 erreicht sind. `/referers` liefert dazu `period_days`.
+
+### Fixed
+- UI: Der Aufrufe-Badge (z. B. „4 Aufrufe") hat jetzt denselben Pointer-Cursor
+  wie der Site-Badge.
+
 ## [4.5.0] — 2026-10-21
 
 ### Added
