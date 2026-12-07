@@ -1,15 +1,19 @@
+include:
+- project: it/ci-templates
+  file: /security.yml
 stages:
-  - deploy
+- security
+- deploy
 
 deploy:
   stage: deploy
   image: alpine/curl
   only:
-    - main
+  - main
   script:
-    - |
-      env | grep '^DEPLOY_WEBHOOK' | while IFS='=' read -r name url; do
-        echo "Triggering ${name}..."
-        curl -fsS --connect-timeout 15 --max-time 900 -X POST "$url"
-        echo " -> OK"
-      done
+  - |
+    env | grep '^DEPLOY_WEBHOOK' | while IFS='=' read -r name url; do
+      echo "Triggering ${name}..."
+      curl -fsS --connect-timeout 15 --max-time 900 -X POST "$url"
+      echo " -> OK"
+    done
