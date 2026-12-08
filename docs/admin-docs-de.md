@@ -192,7 +192,7 @@ GitLab-CI triggert bei Push auf `main` einen Webhook, der auf dem Host `deploy.s
 
 ```bash
 git fetch origin main && git reset --hard origin/main
-docker compose down
+docker compose down --remove-orphans
 docker compose build        # mit Layer-Cache
 docker compose up -d
 ```

@@ -36,10 +36,10 @@ fi
 # den App-Deploy. Neubau erzwingen: `docker image rm eyestream-worker`.
 if [ "$worker_build_once" = "true" ] && docker image inspect eyestream-worker >/dev/null 2>&1; then
   echo "WORKER_BUILD_ONCE: Image eyestream-worker vorhanden -> wird wiederverwendet (kein Build)."
-  docker compose up -d --build app
-  docker compose up -d                # restliche Services starten, falls unten (ohne Rebuild)
+  docker compose up -d --remove-orphans --build app
+  docker compose up -d --remove-orphans                # restliche Services starten, falls unten (ohne Rebuild)
 else
-  docker compose up -d --build
+  docker compose up -d --remove-orphans --build
 fi
 
 # Nginx-Konfig neu laden: der public-Container bleibt beim Deploy oben (kein

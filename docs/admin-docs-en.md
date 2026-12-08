@@ -192,7 +192,7 @@ GitLab CI triggers a webhook on push to `main`, which runs `deploy.sh` on the ho
 
 ```bash
 git fetch origin main && git reset --hard origin/main
-docker compose down
+docker compose down --remove-orphans
 docker compose build        # with layer cache
 docker compose up -d
 ```
