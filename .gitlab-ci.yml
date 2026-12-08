@@ -1,19 +1,34 @@
 include:
-- project: it/ci-templates
-  file: /security.yml
+  - project: it/ci-templates
+    file: /security.yml
+
 stages:
-- security
-- deploy
+  - security
+  - deploy
+
+variables:
+  # Reines psycopg-Projekt (kein SQLAlchemy). Die SQLAlchemy-Raw-Query-Regel
+  # liefert hier nur False Positives (alle Queries nutzen %s-Platzhalter),
+  # daher projektweit abgeschaltet — so wie im ci-templates-README empfohlen.
+  SAST_SEMGREP_EXCLUDE_RULES: "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query"
+
+# SAST obligatorisch: Repo ist triagiert und sauber, daher blockieren beide
+# Scanner jetzt die Pipeline (Override des Report-only-Defaults aus dem Template).
+semgrep:
+  allow_failure: false
+
+bandit:
+  allow_failure: false
 
 deploy:
   stage: deploy
   image: alpine/curl
   only:
-  - main
+    - main
   script:
-  - |
-    env | grep '^DEPLOY_WEBHOOK' | while IFS='=' read -r name url; do
-      echo "Triggering ${name}..."
-      curl -fsS --connect-timeout 15 --max-time 900 -X POST "$url"
-      echo " -> OK"
-    done
+    - |
+      env | grep '^DEPLOY_WEBHOOK' | while IFS='=' read -r name url; do
+        echo "Triggering ${name}..."
+        curl -fsS --connect-timeout 15 --max-time 900 -X POST "$url"
+        echo " -> OK"
+      done

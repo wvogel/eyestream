@@ -116,24 +116,27 @@ def index(
             where_parts.append("category_id = %s")
             params.append(cat)
 
+        # where_sql besteht ausschließlich aus festen SQL-Fragmenten (s. o.);
+        # jeder Nutzerwert läuft über %s-Platzhalter in `params`. Kein User-
+        # Input landet im Query-String -> die B608-Treffer sind False Positives.
         where_sql = (" WHERE " + " AND ".join(where_parts)) if where_parts else ""
 
         total = c.execute(
-            f"SELECT COUNT(*) AS total FROM videos{where_sql}",
+            f"SELECT COUNT(*) AS total FROM videos{where_sql}",  # nosec B608
             params,
         ).fetchone()["total"]
 
         if show_all:
             pages = 1
             videos = c.execute(
-                f"SELECT * FROM videos{where_sql} ORDER BY id DESC",
+                f"SELECT * FROM videos{where_sql} ORDER BY id DESC",  # nosec B608
                 params,
             ).fetchall()
         else:
             pages = max(1, ceil(total / page_size))
             offset = (page - 1) * page_size
             videos = c.execute(
-                f"SELECT * FROM videos{where_sql} ORDER BY id DESC LIMIT %s OFFSET %s",
+                f"SELECT * FROM videos{where_sql} ORDER BY id DESC LIMIT %s OFFSET %s",  # nosec B608
                 params + [page_size, offset],
             ).fetchall()
 

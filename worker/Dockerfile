@@ -74,7 +74,7 @@ RUN /usr/local/bin/ffmpeg -hide_banner -decoders 2>/dev/null | grep -q libfdk_aa
 WORKDIR /worker
 COPY worker.py /worker/worker.py
 
-RUN pip install --no-cache-dir pyyaml==6.0.3 psycopg[binary]==3.3.3 psycopg-pool==3.3.0 psutil==6.1.1
+RUN pip install --no-cache-dir pyyaml==6.0.4 psycopg[binary]==3.3.10 psycopg-pool==3.3.4 psutil==7.2.2
 
 # Build-Stand einbacken (spät platziert, damit der ffmpeg-Layer im Cache bleibt).
 ARG GIT_SHA=unknown

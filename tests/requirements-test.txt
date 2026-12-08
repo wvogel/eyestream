@@ -1,7 +1,7 @@
-pytest==9.0.3
-httpx==0.28.1
-fastapi==0.136.0
+pytest==9.2.0
+httpx==0.29.0
+fastapi==0.165.2
 jinja2==3.1.6
-python-multipart==0.0.26
-psycopg[binary]==3.3.3
-psycopg-pool==3.3.0
+python-multipart==0.0.34
+psycopg[binary]==3.3.10
+psycopg-pool==3.3.4

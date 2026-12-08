@@ -203,4 +203,7 @@ app.include_router(router_videos)
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=int(os.getenv("PORT", "80")))
+    # 0.0.0.0 ist hier korrekt und nötig: Der Dienst läuft im Container und
+    # wird nur über den oauth2-proxy im internen Docker-Netz erreicht (kein
+    # Host-Port veröffentlicht). 127.0.0.1 wäre für den Proxy unerreichbar.
+    uvicorn.run("main:app", host="0.0.0.0", port=int(os.getenv("PORT", "80")))  # nosec B104

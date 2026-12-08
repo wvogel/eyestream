@@ -254,7 +254,9 @@ def asset_version(filename: str) -> str:
     if hit and hit[0] == mtime:
         return hit[1]
 
-    h = hashlib.md5()
+    # SHA-256 statt MD5: rein als Cache-Buster (keine Krypto-Funktion), aber
+    # so meckert die SAST-Pipeline nicht über ein "unsicheres" Hash-Verfahren.
+    h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(65536), b""):
             h.update(chunk)
