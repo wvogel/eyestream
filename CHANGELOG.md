@@ -5,6 +5,16 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+- Gemeinsames SAST (Semgrep + Bandit) aus `it/ci-templates` eingebunden und verpflichtend (`allow_failure: false`). Die SQLAlchemy-Raw-Query-Regel ist projektweit ausgeschlossen (reines psycopg-Projekt, alle Queries mit `%s`-Platzhaltern).
+- Bandit-Fehlalarme annotiert (B608 dynamisches WHERE mit parametrisierten Werten, B104 Bind 0.0.0.0 im Container hinter oauth2-proxy); `missing-user` im App-Dockerfile als akzeptiertes Risiko dokumentiert (App und Worker teilen Bind-Mounts, Worker läuft als root).
+- Cache-Busting-Hash von MD5 auf SHA-256 umgestellt.
+
+### Changed
+- Abhängigkeiten auf aktuelle Versionen gehoben.
+
 ## [4.6.17] — 2026-10-21
 
 ### Changed
