@@ -12,14 +12,6 @@ variables:
   # daher projektweit abgeschaltet — so wie im ci-templates-README empfohlen.
   SAST_SEMGREP_EXCLUDE_RULES: "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query"
 
-# SAST obligatorisch: Repo ist triagiert und sauber, daher blockieren beide
-# Scanner jetzt die Pipeline (Override des Report-only-Defaults aus dem Template).
-semgrep:
-  allow_failure: false
-
-bandit:
-  allow_failure: false
-
 deploy:
   stage: deploy
   image: alpine/curl

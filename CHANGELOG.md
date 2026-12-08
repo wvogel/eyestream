@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the per-project SAST override; Semgrep and Bandit are mandatory in the shared `it/ci-templates` template now.
+- App and worker images on `python:3.15-slim`
+
 ### Security
 - Gemeinsames SAST (Semgrep + Bandit) aus `it/ci-templates` eingebunden und verpflichtend (`allow_failure: false`). Die SQLAlchemy-Raw-Query-Regel ist projektweit ausgeschlossen (reines psycopg-Projekt, alle Queries mit `%s`-Platzhaltern).
 - Bandit-Fehlalarme annotiert (B608 dynamisches WHERE mit parametrisierten Werten, B104 Bind 0.0.0.0 im Container hinter oauth2-proxy); `missing-user` im App-Dockerfile als akzeptiertes Risiko dokumentiert (App und Worker teilen Bind-Mounts, Worker läuft als root).

@@ -52,7 +52,7 @@ RUN /usr/local/bin/ffmpeg -hide_banner -decoders 2>/dev/null | grep -q libfdk_aa
 # ---------------------------------------------------------------------
 # Worker
 # ---------------------------------------------------------------------
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 # Laufzeit-Bibliotheken fuer das selbst gebaute ffmpeg (x264 aus main,
 # fdk-aac aus non-free). Gleiche Debian-Version wie im Build-Stage, daher
