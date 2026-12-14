@@ -4,6 +4,7 @@ include:
 
 stages:
   - security
+  - build
   - deploy
 
 variables:
@@ -12,13 +13,64 @@ variables:
   # daher projektweit abgeschaltet — so wie im ci-templates-README empfohlen.
   SAST_SEMGREP_EXCLUDE_RULES: "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query"
 
+# Ein Release ist ein Tag vX.Y.Z. Seine Pipeline baut App- und Worker-Image
+# einmal und schiebt sie als <Repository>/{app,worker}:vX.Y.Z in die Registry;
+# die Server ziehen sie, statt jeder selbst zu bauen (deploy.sh, DEPLOY_IMAGE).
+# Ziel ist die Registry dieses Projekts oder, falls gesetzt, IMAGE_REPOSITORY
+# (Registry/Pfad ohne Tag) mit IMAGE_REGISTRY_USER und IMAGE_REGISTRY_PASSWORD.
+#
+# Gebaut wird mit Docker auf dem Runner mit dem Tag "image-build": ein
+# Docker-Executor, der dem Job den Docker-Socket des Hosts gibt. Er nimmt nur
+# geschuetzte Branches und Tags, v* ist deshalb ein geschuetzter Tag. Der
+# Layer-Cache des Hosts bleibt erhalten: ffmpeg wird nur neu kompiliert, wenn
+# sich worker/Dockerfile aendert.
+build-image:
+  stage: build
+  tags: [image-build]
+  image: docker:cli
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  variables:
+    # Anmeldedaten nur dieses Jobs, ausserhalb des Build-Kontexts.
+    DOCKER_CONFIG: "$CI_PROJECT_DIR.tmp/docker"
+  script:
+    - |
+      repository="${IMAGE_REPOSITORY:-$CI_REGISTRY_IMAGE}"
+      user="${IMAGE_REGISTRY_USER:-$CI_REGISTRY_USER}"
+      password="${IMAGE_REGISTRY_PASSWORD:-$CI_REGISTRY_PASSWORD}"
+      printf '%s' "$password" | docker login "${repository%%/*}" -u "$user" --password-stdin
+      build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      for service in app worker; do
+        docker build --pull \
+          --build-arg "GIT_SHA=$CI_COMMIT_SHORT_SHA" \
+          --build-arg "BUILD_TIME=$build_time" \
+          -t "$repository/$service:$CI_COMMIT_TAG" "./$service"
+      done
+      # Erst schieben, wenn beide gebaut sind.
+      for service in app worker; do
+        docker push "$repository/$service:$CI_COMMIT_TAG"
+      done
+  after_script:
+    - |
+      for service in app worker; do
+        docker rmi "${IMAGE_REPOSITORY:-$CI_REGISTRY_IMAGE}/$service:$CI_COMMIT_TAG" || true
+      done
+      rm -rf "$CI_PROJECT_DIR.tmp/docker"
+
+# Nur ein Release rollt aus, kein Push auf main. Die DEPLOY_WEBHOOK*-Variablen
+# sind geschuetzt und v* ist ein geschuetzter Tag: nur Maintainer koennen einen
+# Tag anlegen, der ausrollt.
 deploy:
   stage: deploy
   image: alpine/curl
-  only:
-    - main
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
   script:
     - |
+      if ! env | grep -q '^DEPLOY_WEBHOOK'; then
+        echo "Keine DEPLOY_WEBHOOK*-Variable in dieser Pipeline (ist der Tag geschuetzt?)" >&2
+        exit 1
+      fi
       env | grep '^DEPLOY_WEBHOOK' | while IFS='=' read -r name url; do
         echo "Triggering ${name}..."
         curl -fsS --connect-timeout 15 --max-time 900 -X POST "$url"

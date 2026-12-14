@@ -31,6 +31,9 @@ services:
       - ./valkey-data:/data
 
   app:
+    # Mit DEPLOY_IMAGE zieht deploy.sh das Release-Image und markiert es so;
+    # ohne wird es hier gebaut.
+    image: eyestream-app:latest
     build:
       context: ./app
       args:
@@ -77,10 +80,10 @@ services:
         condition: service_healthy
 
   worker:
-    # Fester Image-Name, damit das einmal gebaute Worker-Image (mit selbst
-    # kompiliertem ffmpeg) wiederverwendet werden kann — siehe WORKER_BUILD_ONCE
-    # in .env.example / deploy.sh.
-    image: eyestream-worker
+    # Fester Image-Name: deploy.sh markiert so das gezogene Release-Image
+    # (DEPLOY_IMAGE) bzw. verwendet ein vorhandenes Image wieder
+    # (WORKER_BUILD_ONCE) — siehe .env.example / deploy.sh.
+    image: eyestream-worker:latest
     build:
       context: ./worker
       args:

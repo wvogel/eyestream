@@ -184,6 +184,8 @@ docker compose up -d --build app worker
 
 This keeps the public Nginx running — no streaming interruption.
 
+With GitLab CI, a release tag `vX.Y.Z` builds the app and worker images once and pushes them to the registry; a server whose `.env` names that repository in `DEPLOY_IMAGE` pulls them in `deploy.sh` instead of building. Without `DEPLOY_IMAGE` the server builds locally. Details: [admin docs](docs/admin-docs-en.md#deployment).
+
 ## License
 
 [MIT](LICENSE)

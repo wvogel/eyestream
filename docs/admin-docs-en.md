@@ -188,19 +188,21 @@ Worker heartbeat: writes status + CPU% to the `worker_heartbeat` table every 5s.
 
 ## Deployment
 
-GitLab CI triggers a webhook on push to `main`, which runs `deploy.sh` on the host:
+What rolls out is a release: a tag `vX.Y.Z` (a push to `main` only runs the checks). The tag's pipeline builds the app and worker images once, pushes them to the registry as `<repository>/{app,worker}:vX.Y.Z` and then calls the webhook, which runs `deploy.sh` on the host:
 
 ```bash
-git fetch origin main && git reset --hard origin/main
-docker compose down --remove-orphans
-docker compose build        # with layer cache
-docker compose up -d
+git fetch --tags origin main && git reset --hard origin/main
+docker pull <DEPLOY_IMAGE>/{app,worker}:vX.Y.Z   # latest release tag
+docker tag  … eyestream-{app,worker}:latest
+docker compose up -d --remove-orphans --no-build                  # no `down`: public + DB stay up
 ```
 
-- **ffmpeg build:** the worker image compiles ffmpeg from source (one-time compile, ~5 min). Thanks to the layer cache only when `worker/Dockerfile` changes — regular deploys are fast.
-- **`WORKER_BUILD_ONCE=true`** (`.env`): if the `eyestream-worker` image already exists, it is reused instead of rebuilt. Force a rebuild: `docker image rm eyestream-worker`.
+- **`DEPLOY_IMAGE`** (`.env`, e.g. `registry.example.org/it/eyestream`): repository of the release images. The server must be logged in to the registry (`docker login` as root). If a pull fails, the running version stays up. `deploy.sh` removes the images of earlier releases.
+- **Without `DEPLOY_IMAGE`** the server builds the images itself as before (`docker compose up -d --build`, with layer cache; ffmpeg is only recompiled when `worker/Dockerfile` changes).
+- **`WORKER_BUILD_ONCE=true`** (`.env`): if the `eyestream-worker` image already exists, it is kept (neither pulled nor built) and the worker is not restarted — a running encode survives the deploy. Force a new image: `docker image rm eyestream-worker`.
+- **Pipeline:** the image job needs a runner with the tag `image-build` (Docker executor with the host's Docker socket) and `v*` as a protected tag; the `DEPLOY_WEBHOOK*` variables are protected.
 
-Versioning: fixed version number in `app/helpers.py` (`APP_VERSION`), currently `Version 4.6.3`.
+Versioning: `APP_VERSION` in `app/helpers.py` and the release tag `vX.Y.Z` carry the same number.
 
 ## Environment Variables
 
@@ -212,7 +214,8 @@ Versioning: fixed version number in `app/helpers.py` (`APP_VERSION`), currently 
 | `NPM_LOG_DIR` | `/data/npm-logs` | NPM logs (readonly) |
 | `NPM_SITE_ID` | *(empty)* | NPM proxy host ID |
 | `REFERER_IGNORE_SEEDS` | `localhost` | Referer exclusions (domains/patterns) |
-| `WORKER_BUILD_ONCE` | `false` | Build the worker image only once, then reuse it |
+| `WORKER_BUILD_ONCE` | `false` | Keep an existing worker image instead of pulling/building |
+| `DEPLOY_IMAGE` | *(empty)* | Repository of the release images (registry/path, no tag); empty = build locally |
 | `MAX_UPLOAD_BYTES` | `10737418240` | Max upload (10 GB) |
 
 ## Website Integration

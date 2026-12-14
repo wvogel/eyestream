@@ -5,9 +5,23 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [4.7.0] — 2026-12-14
 
 ### Changed
+- **Release-Images werden einmal gebaut und von den Servern gezogen.** Die
+  Pipeline eines Tags `vX.Y.Z` baut App und Worker und schiebt sie als
+  `<Repository>/{app,worker}:vX.Y.Z` in die Registry. `deploy.sh` zieht sie,
+  wenn die `.env` des Servers das Repository in `DEPLOY_IMAGE` nennt, und
+  startet erst neu, wenn beide angekommen sind. Ohne `DEPLOY_IMAGE` baut der
+  Server wie bisher selbst.
+- **Nur ein Release rollt aus.** Ein Push auf `main` lässt nur die Prüfungen
+  laufen; den Webhook ruft die Pipeline eines Tags `vX.Y.Z` (`v*` ist ein
+  geschützter Tag).
+- `docker-compose.yml` nennt die Images `eyestream-app` und `eyestream-worker`.
+- `WORKER_BUILD_ONCE=true` gilt auch mit `DEPLOY_IMAGE`: ein vorhandenes
+  Worker-Image bleibt, nur die App wird gezogen.
+
+### Changed (sonstiges)
 
 - Deploy: `docker compose down`/`up` run with `--remove-orphans`, so renamed or removed services no longer leave stale containers behind.
 - Removed the per-project SAST override; Semgrep and Bandit are mandatory in the shared `it/ci-templates` template now.
@@ -18,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Bandit-Fehlalarme annotiert (B608 dynamisches WHERE mit parametrisierten Werten, B104 Bind 0.0.0.0 im Container hinter oauth2-proxy); `missing-user` im App-Dockerfile als akzeptiertes Risiko dokumentiert (App und Worker teilen Bind-Mounts, Worker läuft als root).
 - Cache-Busting-Hash von MD5 auf SHA-256 umgestellt.
 
-### Changed
+### Changed (Abhängigkeiten)
 - Abhängigkeiten auf aktuelle Versionen gehoben.
 
 ## [4.6.17] — 2026-10-21
