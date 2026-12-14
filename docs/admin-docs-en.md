@@ -280,7 +280,7 @@ Response:
 ```json
 {
   "status": "ok",
-  "version": "Version 4.6.3",
+  "version": "Version 4.7.0",
   "checks": {
     "database": {"status": "ok"},
     "worker": {"status": "ok", "worker_status": "idle", "last_seen_seconds_ago": 3, "cpu_percent": 12},

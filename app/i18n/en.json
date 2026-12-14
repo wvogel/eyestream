@@ -156,7 +156,7 @@
   "settings.worker_build": "Worker",
   "settings.worker_unknown": "unknown",
   "settings.build_ok": "App and worker are on the same build",
-  "settings.build_mismatch_warn": "The worker is running an older build than the app. If the worker code changed, rebuild it (docker compose build worker).",
+  "settings.build_mismatch_warn": "The worker is running an older build than the app. This happens when WORKER_BUILD_ONCE keeps the existing worker image. If the worker code changed: docker image rm eyestream-worker, then deploy again.",
   "settings.categories": "Categories",
   "settings.categories_desc": "Categories are assigned during upload and can be used as filters in the overview.",
   "settings.referer_exclusions": "Referer Exclusions",

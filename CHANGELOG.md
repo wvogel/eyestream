@@ -5,6 +5,12 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- Hinweis „Worker auf älterem Build“ in den Einstellungen nennt jetzt den Weg
+  über `docker image rm eyestream-worker` + Deploy statt `docker compose build worker`.
+
 ## [4.7.0] — 2026-12-14
 
 ### Changed

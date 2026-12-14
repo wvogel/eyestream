@@ -156,7 +156,7 @@
   "settings.worker_build": "Worker",
   "settings.worker_unknown": "unbekannt",
   "settings.build_ok": "App und Worker sind auf demselben Stand",
-  "settings.build_mismatch_warn": "Der Worker läuft auf einem älteren Build als die App. Falls sich der Worker-Code geändert hat, neu bauen (docker compose build worker).",
+  "settings.build_mismatch_warn": "Der Worker läuft auf einem älteren Build als die App. Das passiert, wenn WORKER_BUILD_ONCE das vorhandene Worker-Image behält. Falls sich der Worker-Code geändert hat: docker image rm eyestream-worker, dann neu deployen.",
   "settings.categories": "Bereiche",
   "settings.categories_desc": "Bereiche werden beim Upload zugewiesen und k\u00f6nnen in der \u00dcbersicht als Filter verwendet werden.",
   "settings.referer_exclusions": "Referer-Ausschl\u00fcsse",
