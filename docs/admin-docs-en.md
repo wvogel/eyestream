@@ -199,7 +199,7 @@ docker compose up -d --remove-orphans --no-build                  # no `down`: p
 
 - **`DEPLOY_IMAGE`** (`.env`, e.g. `registry.example.org/it/eyestream`): repository of the release images. The server must be logged in to the registry (`docker login` as root). If a pull fails, the running version stays up. `deploy.sh` removes the images of earlier releases.
 - **Without `DEPLOY_IMAGE`** the server builds the images itself as before (`docker compose up -d --build`, with layer cache; ffmpeg is only recompiled when `worker/Dockerfile` changes).
-- **`WORKER_BUILD_ONCE=true`** (`.env`): if the `eyestream-worker` image already exists, it is kept (neither pulled nor built) and the worker is not restarted — a running encode survives the deploy. Force a new image: `docker image rm eyestream-worker`.
+- **`WORKER_BUILD_ONCE=true`** (`.env`): if the worker image (`<DEPLOY_IMAGE>/worker:latest`, without `DEPLOY_IMAGE` `localhost/eyestream/worker:latest`) already exists, it is kept (neither pulled nor built) and the worker is not restarted — a running encode survives the deploy. Force a new image: `docker image rm <DEPLOY_IMAGE>/worker:latest`, then deploy.
 - **Pipeline:** the image job needs a runner with the tag `image-build` (Docker executor with the host's Docker socket) and `v*` as a protected tag; the `DEPLOY_WEBHOOK*` variables are protected.
 
 Versioning: `APP_VERSION` in `app/helpers.py` and the release tag `vX.Y.Z` carry the same number.
@@ -280,7 +280,7 @@ Response:
 ```json
 {
   "status": "ok",
-  "version": "Version 4.7.1",
+  "version": "Version 4.7.2",
   "checks": {
     "database": {"status": "ok"},
     "worker": {"status": "ok", "worker_status": "idle", "last_seen_seconds_ago": 3, "cpu_percent": 12},

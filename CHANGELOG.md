@@ -5,6 +5,23 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.7.2] — 2026-12-16
+
+### Fixed
+- `docker-compose.yml` nennt die Images mit Registry
+  (`<DEPLOY_IMAGE>/{app,worker}:latest`) statt nur `eyestream-app:latest` und
+  `eyestream-worker:latest`. Ein `docker compose pull` von Hand suchte die
+  nackten Namen in der Registry, in der der Host unqualifizierte Namen auflöst.
+  Die Pipeline schiebt `latest` mit; ohne `DEPLOY_IMAGE` wird als
+  `localhost/eyestream/...` gebaut.
+
+### Changed
+- `WORKER_BUILD_ONCE` hängt am neuen Namen des Worker-Images; ein vorhandenes
+  `eyestream-worker` übernimmt `deploy.sh` einmalig, ohne es neu zu ziehen oder
+  zu bauen. Der Worker-Container wird bei diesem einen Rollout neu erstellt.
+- `deploy.sh` startet sich nach dem Aktualisieren einmal selbst neu, ein
+  Rollout läuft also mit dem Skript des Releases, das er ausrollt.
+
 ## [4.7.1] — 2026-12-14
 
 ### Changed

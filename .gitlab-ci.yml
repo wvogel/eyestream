@@ -47,13 +47,16 @@ build-image:
           -t "$repository/$service:$CI_COMMIT_TAG" "./$service"
       done
       # Erst schieben, wenn beide gebaut sind.
+      # latest ist dasselbe Image: der Name, den docker-compose.yml nennt.
       for service in app worker; do
+        docker tag "$repository/$service:$CI_COMMIT_TAG" "$repository/$service:latest"
         docker push "$repository/$service:$CI_COMMIT_TAG"
+        docker push "$repository/$service:latest"
       done
   after_script:
     - |
       for service in app worker; do
-        docker rmi "${IMAGE_REPOSITORY:-$CI_REGISTRY_IMAGE}/$service:$CI_COMMIT_TAG" || true
+        docker rmi "${IMAGE_REPOSITORY:-$CI_REGISTRY_IMAGE}/$service:$CI_COMMIT_TAG" "${IMAGE_REPOSITORY:-$CI_REGISTRY_IMAGE}/$service:latest" || true
       done
       rm -rf "$CI_PROJECT_DIR.tmp/docker"
 

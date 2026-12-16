@@ -10,6 +10,14 @@ cd "$DEPLOY_PATH"
 git fetch --tags --force origin main
 git reset --hard origin/main
 
+# Nach dem Reset liefe sonst das alte Skript weiter, während
+# docker-compose.yml schon neu ist. Deshalb startet es sich einmal neu und
+# arbeitet ab hier in der Fassung, die zum übrigen Stand passt.
+if [ -z "${DEPLOY_REEXEC:-}" ]; then
+  export DEPLOY_REEXEC=1
+  exec bash "$DEPLOY_PATH/deploy.sh" "$@"
+fi
+
 # Wert einer Variable aus der .env lesen — OHNE die .env als Shell-Skript zu
 # sourcen (sie darf Werte mit Leerzeichen enthalten, z. B. BRAND_NAME=Smile Eyes).
 env_value() {
@@ -21,25 +29,35 @@ env_value() {
   printf '%s' "$val" | tr -d '[:space:]'
 }
 
-# WORKER_BUILD_ONCE=true: Das Worker-Image (mit selbst kompiliertem ffmpeg)
-# bleibt, wenn eyestream-worker schon existiert — der Worker wird dann nicht
-# mal neu gestartet, ein laufendes Encode überlebt den Deploy. Neues Image
-# erzwingen: `docker image rm eyestream-worker`, dann deployen.
-keep_worker="false"
-if [ "$(env_value WORKER_BUILD_ONCE)" = "true" ] && docker image inspect eyestream-worker >/dev/null 2>&1; then
-  keep_worker="true"
-  echo "WORKER_BUILD_ONCE: Image eyestream-worker vorhanden -> wird wiederverwendet."
-fi
-
 # DEPLOY_IMAGE nennt das Repository, in das die Pipeline die Images eines
 # Releases schiebt (Registry/Pfad ohne Tag). Damit werden die Images gezogen
 # statt hier gebaut; ohne wird wie bisher vor Ort gebaut. Bewusst nur aus der
 # .env gelesen, nicht aus der Umgebung: das Skript läuft im Worker des
 # Deploy-Tools, dessen eigenes DEPLOY_IMAGE hier nichts zu suchen hat.
-# docker-compose.yml startet immer eyestream-<dienst>:latest, ein
+# docker-compose.yml startet immer <DEPLOY_IMAGE>/<dienst>:latest (ohne
+# DEPLOY_IMAGE: localhost/eyestream/<dienst>:latest), ein
 # `docker compose up -d` von Hand bleibt also auf dem ausgerollten Release.
 image="$(env_value DEPLOY_IMAGE)"
 image="${image%/}"
+# Compose soll denselben Wert sehen — und nie den aus der Umgebung des Workers.
+if [ -n "$image" ]; then export DEPLOY_IMAGE="$image"; else unset DEPLOY_IMAGE; fi
+
+# WORKER_BUILD_ONCE=true: Das Worker-Image (mit selbst kompiliertem ffmpeg)
+# bleibt, wenn es schon existiert — der Worker wird dann nicht mal neu
+# gestartet, ein laufendes Encode überlebt den Deploy. Neues Image erzwingen:
+# `docker image rm <DEPLOY_IMAGE>/worker:latest`, dann deployen.
+worker_image="${image:-localhost/eyestream}/worker:latest"
+# Frühere Fassungen nannten das Image eyestream-worker: einmal übernehmen,
+# damit es nicht neu gezogen oder gebaut wird.
+if ! docker image inspect "$worker_image" >/dev/null 2>&1 &&
+   docker image inspect eyestream-worker:latest >/dev/null 2>&1; then
+  docker tag eyestream-worker:latest "$worker_image"
+fi
+keep_worker="false"
+if [ "$(env_value WORKER_BUILD_ONCE)" = "true" ] && docker image inspect "$worker_image" >/dev/null 2>&1; then
+  keep_worker="true"
+  echo "WORKER_BUILD_ONCE: Image $worker_image vorhanden -> wird wiederverwendet."
+fi
 
 # Kein `docker compose down`: der öffentliche Nginx (public) und die DB bleiben
 # durchgehend oben, damit Zuschauer während des Deploys nicht abreißen.
@@ -55,13 +73,13 @@ if [ -n "$image" ]; then
     docker pull "${image}/${service}:${release}"
   done
   for service in $services; do
-    docker tag "${image}/${service}:${release}" "eyestream-${service}:latest"
+    docker tag "${image}/${service}:${release}" "${image}/${service}:latest"
   done
   docker compose up -d --remove-orphans --no-build
   # Images früherer Releases wegräumen (ein per WORKER_BUILD_ONCE behaltenes
-  # Worker-Image bleibt über seinen Namen eyestream-worker erhalten).
+  # Worker-Image bleibt über seinen Namen <DEPLOY_IMAGE>/worker:latest erhalten).
   docker images --format '{{.Repository}}:{{.Tag}}' --filter "reference=${image}/*" |
-    { grep -v ":${release}\$" || true; } |
+    { grep -v -e ":${release}\$" -e ':latest$' || true; } |
     while read -r old; do docker rmi "$old" >/dev/null 2>&1 || true; done
   docker image prune -f >/dev/null
 else
@@ -87,5 +105,9 @@ if docker compose exec -T public nginx -t; then
 else
   echo "WARN: nginx -t fehlgeschlagen — Reload übersprungen, alte Config bleibt aktiv." >&2
 fi
+
+# Die Namen früherer Fassungen der Compose-Datei wegräumen (nur die Namen:
+# das Worker-Image selbst bleibt unter seinem neuen erhalten).
+docker rmi eyestream-app:latest eyestream-worker:latest >/dev/null 2>&1 || true
 }
 exit

@@ -31,9 +31,10 @@ services:
       - ./valkey-data:/data
 
   app:
-    # Mit DEPLOY_IMAGE zieht deploy.sh das Release-Image und markiert es so;
-    # ohne wird es hier gebaut.
-    image: eyestream-app:latest
+    # Der volle Name samt Registry: mit DEPLOY_IMAGE (.env) holt auch ein
+    # `docker compose pull` von Hand das Release-Image von dort. Ohne wird hier
+    # gebaut; "localhost/" hält einen Pull dann von fremden Registries fern.
+    image: ${DEPLOY_IMAGE:-localhost/eyestream}/app:latest
     build:
       context: ./app
       args:
@@ -80,10 +81,10 @@ services:
         condition: service_healthy
 
   worker:
-    # Fester Image-Name: deploy.sh markiert so das gezogene Release-Image
+    # Unter diesem Namen markiert deploy.sh das gezogene Release-Image
     # (DEPLOY_IMAGE) bzw. verwendet ein vorhandenes Image wieder
     # (WORKER_BUILD_ONCE) — siehe .env.example / deploy.sh.
-    image: eyestream-worker:latest
+    image: ${DEPLOY_IMAGE:-localhost/eyestream}/worker:latest
     build:
       context: ./worker
       args:
