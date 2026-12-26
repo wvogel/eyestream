@@ -78,8 +78,9 @@ if [ -n "$image" ]; then
   docker compose up -d --remove-orphans --no-build
   # Images früherer Releases wegräumen (ein per WORKER_BUILD_ONCE behaltenes
   # Worker-Image bleibt über seinen Namen <DEPLOY_IMAGE>/worker:latest erhalten).
+  # Nur :latest bleibt uebrig: Den letzten Namen eines laufenden Images laesst jeder Prune stehen.
   docker images --format '{{.Repository}}:{{.Tag}}' --filter "reference=${image}/*" |
-    { grep -v -e ":${release}\$" -e ':latest$' || true; } |
+    { grep -v -e ':latest$' || true; } |
     while read -r old; do docker rmi "$old" >/dev/null 2>&1 || true; done
   docker image prune -f >/dev/null
 else
