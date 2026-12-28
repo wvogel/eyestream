@@ -1,6 +1,6 @@
-fastapi==0.165.2
-uvicorn==0.56.0
+fastapi==0.168.4
+uvicorn==0.58.0
 jinja2==3.1.6
-python-multipart==0.0.34
-psycopg[binary]==3.3.10
+python-multipart==0.0.37
+psycopg[binary]==3.3.11
 psycopg-pool==3.3.4
