@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse
 
 import db
 from helpers import (
-    NPM_LOG_DIR, NPM_SITE_ID, REFERER_IGNORE_SEEDS, LOCAL_TZ,
+    NPM_LOG_DIR, NPM_SITE_ID, NPM_SITE_HOST, REFERER_IGNORE_SEEDS, LOCAL_TZ,
     get_email, format_local_dt,
 )
 
@@ -140,8 +140,8 @@ def health_detailed():
         checks["videos"] = {"status": "error"}
 
     # NPM logs
-    if NPM_SITE_ID:
-        checks["npm_logs"] = {"status": "ok" if os.path.isdir(NPM_LOG_DIR) else "missing"}
+    if NPM_SITE_ID or NPM_SITE_HOST:
+        checks["npm_logs"] = {"status": "ok" if _log_files() else "missing"}
     else:
         checks["npm_logs"] = {"status": "disabled"}
 
@@ -237,8 +237,12 @@ def search_suggest(q: str = Query("")):
 # ---------------------------------------------------------------------
 
 _RE_TS = re.compile(r'\[(\d{2})/(\w{3})/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-]\d{4})\]')
-_RE_VID = re.compile(r'"/(\d+)/master\.m3u8')
+# NPM:     ... "/123/master.m3u8" ... "<referer>"          (Referer am Zeilenende)
+# NPMplus: [ts] host[:port] addr zeit "GET /123/master.m3u8 HTTP/2.0" status bytes "<referer>" ...
+_RE_VID = re.compile(r'"(?:[A-Z]+ )?/(\d+)/master\.m3u8')
 _RE_REF = re.compile(r'"([^"]*)"$')
+_RE_NPMPLUS = re.compile(
+    r'^\[[^\]]+\] (\S+) \S+ \S+ "[A-Z]+ \S+(?: [^"]*)?" (\d{3}) \d+ "([^"]*)"')
 _MONTHS = {"Jan": "01", "Feb": "02", "Mar": "03", "Apr": "04", "May": "05", "Jun": "06",
            "Jul": "07", "Aug": "08", "Sep": "09", "Oct": "10", "Nov": "11", "Dec": "12"}
 
@@ -276,9 +280,20 @@ def _parse_log_line(line):
     vid = int(vm.group(1))
 
     domain = url = None
-    rm = _RE_REF.search(line.rstrip())
-    if rm:
-        ref = rm.group(1)
+    pm = _RE_NPMPLUS.match(line)
+    if pm:
+        # NPMplus: gemeinsames Log aller Proxy-Hosts -> nur die eigenen Zeilen,
+        # und nur beantwortete Abrufe (der Statuscode steht hier in der Zeile).
+        host = re.sub(r":\d+$", "", pm.group(1)).lower()
+        if not NPM_SITE_HOST or host != NPM_SITE_HOST:
+            return None
+        if pm.group(2)[0] not in "23":
+            return None
+        ref = pm.group(3)
+    else:
+        rm = _RE_REF.search(line.rstrip())
+        ref = rm.group(1) if rm else None
+    if ref is not None:
         if ref and ref != "-":
             domain = ref.split("//", 1)[1].split("/")[0].split(":")[0] if "//" in ref else ref
             if domain in REFERER_IGNORE_DOMAINS:
@@ -292,13 +307,23 @@ def _parse_log_line(line):
 
 
 def _log_files():
-    if not NPM_SITE_ID or not os.path.isdir(NPM_LOG_DIR):
+    """Access-Logs dieser Installation.
+
+    NPM schreibt je Proxy-Host eine Datei (proxy-host-<ID>_access.log*),
+    NPMplus ein gemeinsames access.log* für alle Hosts. Gibt es die Dateien
+    des Proxy-Hosts, gelten sie; sonst das gemeinsame Log, sofern
+    NPM_SITE_HOST gesetzt ist (ohne Hostnamen wären die Zeilen nicht
+    zuzuordnen).
+    """
+    if not os.path.isdir(NPM_LOG_DIR):
         return []
-    return sorted(
-        [os.path.join(NPM_LOG_DIR, f) for f in os.listdir(NPM_LOG_DIR)
-         if f.startswith(f"proxy-host-{NPM_SITE_ID}_access.log")],
-        reverse=True,
-    )
+    names = os.listdir(NPM_LOG_DIR)
+    files = []
+    if NPM_SITE_ID:
+        files = [f for f in names if f.startswith(f"proxy-host-{NPM_SITE_ID}_access.log")]
+    if not files and NPM_SITE_HOST:
+        files = [f for f in names if f.startswith("access.log")]
+    return sorted((os.path.join(NPM_LOG_DIR, f) for f in files), reverse=True)
 
 
 def _mtime_ok(path, cutoff_ts):
@@ -315,7 +340,7 @@ def _collect_rollup():
     fehlende Vergangenheitstage werden nachgeholt. Finalisierte Tage sind in
     view_collected markiert und werden nicht erneut gescannt.
     """
-    if not NPM_SITE_ID:
+    if not (NPM_SITE_ID or NPM_SITE_HOST):
         return
     lock = _rollup["lock"]
     if not lock.acquire(blocking=False):
@@ -408,7 +433,7 @@ def _trigger_rollup_async():
 
 @router.get("/referers")
 def get_referers():
-    if not NPM_SITE_ID:
+    if not (NPM_SITE_ID or NPM_SITE_HOST):
         return {"referers": {}}
 
     now = time.time()
@@ -499,6 +524,6 @@ def start_rollup_collector():
     """Hintergrund-Thread: sammelt Aufrufe >=1x/Stunde in die DB — auch ohne
     Zugriff. Bei Zugriff aktualisiert get_referers den heutigen Tag zusaetzlich
     auf <=10 min."""
-    if not NPM_SITE_ID:
+    if not (NPM_SITE_ID or NPM_SITE_HOST):
         return
     threading.Thread(target=_rollup_loop, name="view-rollup", daemon=True).start()

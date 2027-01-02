@@ -41,7 +41,7 @@ The stack joins an external Docker network (`shared-npm` by default) where your 
 
 | Proxy | Log-based referer analysis |
 |-------|---------------------------|
-| [**Nginx Proxy Manager**](https://github.com/NginxProxyManager/nginx-proxy-manager) | Yes — mount NPM's log directory and set `NPM_SITE_ID` |
+| [**Nginx Proxy Manager**](https://github.com/NginxProxyManager/nginx-proxy-manager) | Yes — mount the log directory and set `NPM_SITE_ID` (NPM) or `NPM_SITE_HOST` (NPMplus) |
 | **Traefik**, **Caddy**, **nginx**, etc. | Proxy works, but view counts and referer tracking on the stats page will not be available (these rely on NPM's access log format) |
 
 ```bash
@@ -127,8 +127,9 @@ View counts and referer tracking require Nginx Proxy Manager access logs. Withou
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `NPM_SITE_ID` | *(empty)* | NPM proxy host ID (empty = disabled) |
-| `NPM_LOG_HOST_PATH` | `../npm/data/logs` | Host path to NPM log directory |
+| `NPM_SITE_ID` | *(empty)* | NPM proxy host ID (per-host log files) |
+| `NPM_SITE_HOST` | *(empty)* | Public host name, for NPMplus (shared `access.log`) |
+| `NPM_LOG_HOST_PATH` | `../npm/data/logs` | Host path to the log directory; NPMplus: `../npmplus/data/nginx/logs` |
 | `REFERER_IGNORE_SEEDS` | `localhost` | Comma-separated domains to ignore in referer analysis |
 
 ### Authentication

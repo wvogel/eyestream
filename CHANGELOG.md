@@ -5,6 +5,22 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.8.0] — 2027-01-02
+
+### Added
+- Aufruf- und Herkunftsstatistik liest auch die Logs von NPMplus. NPMplus
+  schreibt ein gemeinsames `access.log` für alle Proxy-Hosts; die Zeilen der
+  Installation werden über den neuen Wert `NPM_SITE_HOST` (öffentlicher
+  Hostname) erkannt. `NPM_LOG_HOST_PATH` zeigt dafür auf
+  `../npmplus/data/nginx/logs`. Das NPM-Format mit einer Datei je Proxy-Host
+  (`NPM_SITE_ID`) gilt unverändert.
+
+### Changed
+- Im NPMplus-Format zählen nur beantwortete Abrufe (Status 2xx/3xx) als
+  Aufruf; das NPM-Format enthält keinen Statuscode.
+- `/health`: `npm_logs` ist `ok`, wenn Logdateien der Installation vorhanden
+  sind, nicht schon beim bloßen Verzeichnis.
+
 ## [4.7.2] — 2026-12-16
 
 ### Fixed

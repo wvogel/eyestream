@@ -56,6 +56,7 @@ services:
       HLS_DIR: /data/hls
       NPM_LOG_DIR: /data/npm-logs
       NPM_SITE_ID: "${NPM_SITE_ID:-}"
+      NPM_SITE_HOST: "${NPM_SITE_HOST:-}"
       BRAND_NAME: "${BRAND_NAME:-Eyestream}"
       PRODUCT_NAME: "${PRODUCT_NAME:-Eyestream}"
       PUBLIC_BASE: "${PUBLIC_BASE:-https://localhost}"

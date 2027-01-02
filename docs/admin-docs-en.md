@@ -212,7 +212,8 @@ Versioning: `APP_VERSION` in `app/helpers.py` and the release tag `vX.Y.Z` carry
 | `UPLOAD_DIR` | `/data/uploads` | Upload directory |
 | `HLS_DIR` | `/data/hls` | HLS output |
 | `NPM_LOG_DIR` | `/data/npm-logs` | NPM logs (readonly) |
-| `NPM_SITE_ID` | *(empty)* | NPM proxy host ID |
+| `NPM_SITE_ID` | *(empty)* | NPM proxy host ID (one log file per proxy host) |
+| `NPM_SITE_HOST` | *(empty)* | Public host name, for NPMplus (shared `access.log`) |
 | `REFERER_IGNORE_SEEDS` | `localhost` | Referer exclusions (domains/patterns) |
 | `WORKER_BUILD_ONCE` | `false` | Keep an existing worker image instead of pulling/building |
 | `DEPLOY_IMAGE` | *(empty)* | Repository of the release images (registry/path, no tag); empty = build locally |
@@ -274,13 +275,13 @@ Replace `master.m3u8` with `poster.jpg`:
 | `ffmpeg` | availability |
 | `disk` | usage, warning at >90% |
 | `videos` | counts (total, ready, encoding, queued, disabled) |
-| `npm_logs` | log directory available |
+| `npm_logs` | log files of this installation present |
 
 Response:
 ```json
 {
   "status": "ok",
-  "version": "Version 4.7.2",
+  "version": "Version 4.8.0",
   "checks": {
     "database": {"status": "ok"},
     "worker": {"status": "ok", "worker_status": "idle", "last_seen_seconds_ago": 3, "cpu_percent": 12},

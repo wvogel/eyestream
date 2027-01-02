@@ -212,7 +212,8 @@ Versionierung: `APP_VERSION` in `app/helpers.py` und das Release-Tag `vX.Y.Z` tr
 | `UPLOAD_DIR` | `/data/uploads` | Upload-Verzeichnis |
 | `HLS_DIR` | `/data/hls` | HLS-Ausgabe |
 | `NPM_LOG_DIR` | `/data/npm-logs` | NPM-Logs (readonly) |
-| `NPM_SITE_ID` | *(leer)* | NPM Proxy-Host-ID |
+| `NPM_SITE_ID` | *(leer)* | NPM Proxy-Host-ID (eine Logdatei je Proxy-Host) |
+| `NPM_SITE_HOST` | *(leer)* | Öffentlicher Hostname, für NPMplus (gemeinsames `access.log`) |
 | `REFERER_IGNORE_SEEDS` | `localhost` | Referer-Ausschlüsse (Domains/Muster) |
 | `WORKER_BUILD_ONCE` | `false` | Vorhandenes Worker-Image behalten statt neu ziehen/bauen |
 | `DEPLOY_IMAGE` | *(leer)* | Repository der Release-Images (Registry/Pfad ohne Tag); leer = lokal bauen |
@@ -274,13 +275,13 @@ Versionierung: `APP_VERSION` in `app/helpers.py` und das Release-Tag `vX.Y.Z` tr
 | `ffmpeg` | Verfügbarkeit |
 | `disk` | Belegung, Warnung bei >90% |
 | `videos` | Counts (total, ready, encoding, queued, disabled) |
-| `npm_logs` | Log-Verzeichnis verfügbar |
+| `npm_logs` | Logdateien der Installation vorhanden |
 
 Antwort:
 ```json
 {
   "status": "ok",
-  "version": "Version 4.7.2",
+  "version": "Version 4.8.0",
   "checks": {
     "database": {"status": "ok"},
     "worker": {"status": "ok", "worker_status": "idle", "last_seen_seconds_ago": 3, "cpu_percent": 12},

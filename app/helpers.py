@@ -23,13 +23,16 @@ logger = logging.getLogger(__name__)
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/data/uploads")
 HLS_DIR = os.getenv("HLS_DIR", "/data/hls")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-APP_VERSION = "Version 4.7.2"
+APP_VERSION = "Version 4.8.0"
 # Beim Image-Build eingebackener git-SHA + Build-Zeit (siehe Dockerfile/compose).
 # Dient dem Drift-Abgleich App <-> Worker in den Settings.
 APP_GIT_SHA = os.getenv("GIT_SHA", "unknown")
 APP_BUILD_TIME = os.getenv("BUILD_TIME", "")
 NPM_LOG_DIR = os.getenv("NPM_LOG_DIR", "/data/npm-logs")
 NPM_SITE_ID = os.getenv("NPM_SITE_ID", "")
+# NPMplus schreibt ein gemeinsames access.log für alle Proxy-Hosts; die Zeilen
+# dieser Installation werden über den Hostnamen erkannt statt über die ID.
+NPM_SITE_HOST = os.getenv("NPM_SITE_HOST", "").strip().lower()
 
 BRAND_NAME = os.getenv("BRAND_NAME", "Eyestream")
 PRODUCT_NAME = os.getenv("PRODUCT_NAME", "Eyestream")

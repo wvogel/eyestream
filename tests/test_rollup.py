@@ -215,3 +215,72 @@ def test_trigger_async_debounces_rapid_calls(monkeypatch):
         assert calls == [1], "rapid re-triggers must not spawn extra collects"
     finally:
         _restore_rollup()
+
+
+# ------------------------------------------------------------------
+# NPMplus — one shared access.log for all proxy hosts:
+#   [ts] host[:port] addr time "METHOD /path HTTP/x" status bytes "referer" "ua" ...
+# ------------------------------------------------------------------
+
+def _plus(host="video.example.com", path="/123/master.m3u8", status=200,
+          referer="https://doctor.example.com/praxis/",
+          date="21/Oct/2026", hms="14:33:21", offset="+0200"):
+    return (f'[{date}:{hms} {offset}] {host} 203.0.113.7 0.001 '
+            f'"GET {path} HTTP/2.0" {status} 619 "{referer}" '
+            f'"Mozilla/5.0 (X11; Linux x86_64)" "-" "application/vnd.apple.mpegurl" '
+            f'TLSv1.3 TLS_AES_256_GCM_SHA384 X25519 - 203.0.113.7 44321')
+
+
+def test_npmplus_line_counts_for_own_host(monkeypatch):
+    monkeypatch.setattr(misc, "NPM_SITE_HOST", "video.example.com")
+    assert misc._parse_log_line(_plus()) == (
+        "2026-10-21", 123, "doctor.example.com", "https://doctor.example.com/praxis")
+
+
+def test_npmplus_host_with_port_and_case(monkeypatch):
+    monkeypatch.setattr(misc, "NPM_SITE_HOST", "video.example.com")
+    parsed = misc._parse_log_line(_plus(host="Video.Example.com:8443"))
+    assert parsed is not None and parsed[1] == 123
+
+
+def test_npmplus_other_host_is_ignored(monkeypatch):
+    monkeypatch.setattr(misc, "NPM_SITE_HOST", "video.example.com")
+    assert misc._parse_log_line(_plus(host="other.example.com")) is None
+
+
+def test_npmplus_without_host_setting_is_ignored(monkeypatch):
+    monkeypatch.setattr(misc, "NPM_SITE_HOST", "")
+    assert misc._parse_log_line(_plus()) is None
+
+
+def test_npmplus_error_status_is_not_a_view(monkeypatch):
+    monkeypatch.setattr(misc, "NPM_SITE_HOST", "video.example.com")
+    assert misc._parse_log_line(_plus(status=403)) is None
+    assert misc._parse_log_line(_plus(status=404)) is None
+    assert misc._parse_log_line(_plus(status=304)) is not None
+
+
+def test_npmplus_referer_is_not_taken_from_line_end(monkeypatch):
+    monkeypatch.setattr(misc, "NPM_SITE_HOST", "video.example.com")
+    _, _, domain, url = misc._parse_log_line(_plus(referer="-"))
+    assert domain is None and url is None
+
+
+def test_npmplus_other_paths_do_not_count(monkeypatch):
+    monkeypatch.setattr(misc, "NPM_SITE_HOST", "video.example.com")
+    assert misc._parse_log_line(_plus(path="/123/720p/seg00001.m4s")) is None
+    assert misc._parse_log_line(_plus(path="/embed/123")) is None
+
+
+def test_log_files_prefers_per_host_files_then_shared_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(misc, "NPM_LOG_DIR", str(tmp_path))
+    (tmp_path / "access.log").write_text("")
+    (tmp_path / "access.log.1.gz").write_text("")
+    (tmp_path / "error.log").write_text("")
+    monkeypatch.setattr(misc, "NPM_SITE_ID", "7")
+    monkeypatch.setattr(misc, "NPM_SITE_HOST", "")
+    assert misc._log_files() == []
+    monkeypatch.setattr(misc, "NPM_SITE_HOST", "video.example.com")
+    assert [os.path.basename(f) for f in misc._log_files()] == ["access.log.1.gz", "access.log"]
+    (tmp_path / "proxy-host-7_access.log").write_text("")
+    assert [os.path.basename(f) for f in misc._log_files()] == ["proxy-host-7_access.log"]
