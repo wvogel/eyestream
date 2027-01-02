@@ -392,18 +392,19 @@ def _collect_rollup():
                 c.execute("DELETE FROM view_daily WHERE day=%s", (d,))
                 c.execute("DELETE FROM view_referer WHERE day=%s", (d,))
             if day_hits:
-                c.executemany(
+                # psycopg3: executemany gibt es nur am Cursor, nicht an der Connection.
+                c.cursor().executemany(
                     "INSERT INTO view_daily (day, video_id, hits) VALUES (%s,%s,%s)",
                     [(ds, vid, h) for (ds, vid), h in day_hits.items()],
                 )
             if day_ref:
-                c.executemany(
+                c.cursor().executemany(
                     "INSERT INTO view_referer (day, video_id, domain, url, hits) VALUES (%s,%s,%s,%s,%s)",
                     [(ds, vid, dom, url, h) for (ds, vid, dom, url), h in day_ref.items()],
                 )
             collected = [(d,) for d in need if d < today]
             if collected:
-                c.executemany(
+                c.cursor().executemany(
                     "INSERT INTO view_collected (day) VALUES (%s) ON CONFLICT DO NOTHING",
                     collected,
                 )

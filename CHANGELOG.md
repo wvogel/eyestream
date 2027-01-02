@@ -5,6 +5,13 @@ All notable changes to Eyestream are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.8.1] — 2027-01-02
+
+### Fixed
+- Aufrufstatistik: Das Speichern der gesammelten Tage scheiterte mit
+  `'Connection' object has no attribute 'executemany'` (seit 4.6.17). Die
+  Sammel-Inserts laufen jetzt über einen Cursor.
+
 ## [4.8.0] — 2027-01-02
 
 ### Added
